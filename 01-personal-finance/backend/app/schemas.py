@@ -2,6 +2,31 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+class UserRegister(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=6, max_length=100)
+    seed_demo_data: bool = True
+
+
+class UserLogin(BaseModel):
+    email: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=1, max_length=100)
+
+
+class UserOut(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    created_at: Optional[str] = None
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
 class TransactionCreate(BaseModel):
     date: str = Field(..., description="YYYY-MM-DD")
     description: str = Field(..., min_length=1, max_length=200)

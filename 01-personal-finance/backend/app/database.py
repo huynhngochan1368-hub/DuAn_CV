@@ -1,8 +1,14 @@
 import sqlite3
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
+
+from .auth import hash_password
 
 DB_PATH = Path(__file__).resolve().parent.parent / "finance.db"
+
+DEMO_EMAIL = "demo@finpulse.vn"
+DEMO_PASSWORD = "123456"
+DEMO_FULL_NAME = "Sinh viên Demo"
 
 EXPENSE_CATEGORIES = [
     "Ăn uống",
@@ -106,24 +112,48 @@ SEED_TRANSACTIONS = [
 def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def seed_user_budgets(conn: sqlite3.Connection, user_id: int) -> None:
+    conn.executemany(
+        """
+        INSERT OR IGNORE INTO budgets (user_id, category, monthly_limit)
+        VALUES (?, ?, ?)
+        """,
+        [(user_id, cat, limit) for cat, limit in DEFAULT_BUDGETS.items()],
+    )
+
+
+def seed_user_demo_transactions(conn: sqlite3.Connection, user_id: int) -> int:
+    conn.executemany(
+        """
+        INSERT INTO transactions (user_id, date, description, amount, type, category, payment_method, ml_confidence)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [(user_id, *row) for row in SEED_TRANSACTIONS],
+    )
+    return len(SEED_TRANSACTIONS)
 
 
 def init_db() -> None:
     conn = get_connection()
     cur = conn.cursor()
 
+    # Check if legacy schema (transactions without user_id) exists and upgrade cleanly
+    tx_cols = [r["name"] for r in cur.execute("PRAGMA table_info(transactions)").fetchall()]
+    if tx_cols and "user_id" not in tx_cols:
+        cur.execute("DROP TABLE IF EXISTS transactions")
+        cur.execute("DROP TABLE IF EXISTS budgets")
+
     cur.execute(
         """
-        CREATE TABLE IF NOT EXISTS transactions (
+        CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT NOT NULL,
-            description TEXT NOT NULL,
-            amount REAL NOT NULL,
-            type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
-            category TEXT NOT NULL,
-            payment_method TEXT NOT NULL DEFAULT 'Chuyển khoản',
-            ml_confidence REAL,
+            full_name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
         """
@@ -131,56 +161,113 @@ def init_db() -> None:
 
     cur.execute(
         """
-        CREATE TABLE IF NOT EXISTS budgets (
-            category TEXT PRIMARY KEY,
-            monthly_limit REAL NOT NULL
+        CREATE TABLE IF NOT EXISTS transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            date TEXT NOT NULL,
+            description TEXT NOT NULL,
+            amount REAL NOT NULL,
+            type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+            category TEXT NOT NULL,
+            payment_method TEXT NOT NULL DEFAULT 'Chuyển khoản',
+            ml_confidence REAL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
         """
     )
 
-    # Seed budgets if empty
-    cur.execute("SELECT COUNT(*) FROM budgets")
-    if cur.fetchone()[0] == 0:
-        cur.executemany(
-            "INSERT INTO budgets (category, monthly_limit) VALUES (?, ?)",
-            list(DEFAULT_BUDGETS.items()),
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS budgets (
+            user_id INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            monthly_limit REAL NOT NULL,
+            PRIMARY KEY (user_id, category),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
+        """
+    )
 
-    # Seed sample transactions if empty
-    cur.execute("SELECT COUNT(*) FROM transactions")
-    if cur.fetchone()[0] == 0:
-        cur.executemany(
-            """
-            INSERT INTO transactions (date, description, amount, type, category, payment_method, ml_confidence)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            SEED_TRANSACTIONS,
+    # Ensure demo user exists
+    demo_row = cur.execute("SELECT id FROM users WHERE email = ?", (DEMO_EMAIL,)).fetchone()
+    if not demo_row:
+        cur.execute(
+            "INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)",
+            (DEMO_FULL_NAME, DEMO_EMAIL, hash_password(DEMO_PASSWORD)),
         )
+        demo_id = cur.lastrowid
+        seed_user_budgets(conn, demo_id)
+        seed_user_demo_transactions(conn, demo_id)
 
     conn.commit()
     conn.close()
 
 
-def reset_demo_data() -> int:
+def create_user(
+    full_name: str, email: str, password: str, seed_demo: bool = True
+) -> Dict[str, Any]:
+    normalized_email = email.strip().lower()
     conn = get_connection()
     cur = conn.cursor()
-    cur.execute("DELETE FROM transactions")
-    cur.execute("DELETE FROM budgets")
-    cur.executemany(
-        "INSERT INTO budgets (category, monthly_limit) VALUES (?, ?)",
-        list(DEFAULT_BUDGETS.items()),
+    cur.execute(
+        "INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)",
+        (full_name.strip(), normalized_email, hash_password(password)),
     )
-    cur.executemany(
-        """
-        INSERT INTO transactions (date, description, amount, type, category, payment_method, ml_confidence)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        SEED_TRANSACTIONS,
-    )
+    user_id = cur.lastrowid
+    seed_user_budgets(conn, user_id)
+    if seed_demo:
+        seed_user_demo_transactions(conn, user_id)
     conn.commit()
-    count = len(SEED_TRANSACTIONS)
+    row = cur.execute(
+        "SELECT id, full_name, email, created_at FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return dict(row)
+
+
+def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT id, full_name, email, password_hash, created_at FROM users WHERE email = ?",
+        (email.strip().lower(),),
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT id, full_name, email, created_at FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def reset_demo_data(user_id: int) -> int:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM transactions WHERE user_id = ?", (user_id,))
+    cur.execute("DELETE FROM budgets WHERE user_id = ?", (user_id,))
+    seed_user_budgets(conn, user_id)
+    count = seed_user_demo_transactions(conn, user_id)
+    conn.commit()
     conn.close()
     return count
+
+
+def fetch_user_transactions(user_id: int) -> List[Dict[str, Any]]:
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT id, date, description, amount, type, category, payment_method, ml_confidence "
+        "FROM transactions WHERE user_id = ? ORDER BY date DESC, id DESC",
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 def fetch_all_transactions() -> List[Dict[str, Any]]:

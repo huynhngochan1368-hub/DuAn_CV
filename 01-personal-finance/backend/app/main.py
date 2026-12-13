@@ -1,17 +1,28 @@
 import io
 import csv
+import sqlite3
 from collections import defaultdict
 from typing import List, Optional, Dict, Any
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, UploadFile, File, Query
+from fastapi import Depends, FastAPI, HTTPException, UploadFile, File, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
+from .auth import (
+    create_access_token,
+    decode_access_token,
+    extract_token,
+    verify_password,
+)
 from .database import (
     init_db,
     get_connection,
+    create_user,
+    get_user_by_email,
+    get_user_by_id,
+    fetch_user_transactions,
     fetch_all_transactions,
     reset_demo_data,
     EXPENSE_CATEGORIES,
@@ -19,6 +30,10 @@ from .database import (
 )
 from .ml_model import ExpenseCategorizer
 from .schemas import (
+    AuthResponse,
+    UserLogin,
+    UserOut,
+    UserRegister,
     TransactionCreate,
     TransactionOut,
     PredictRequest,
@@ -28,8 +43,8 @@ from .schemas import (
 
 app = FastAPI(
     title="Personal Finance & Auto-Categorization API",
-    description="API quản lý tài chính cá nhân, phân tích dữ liệu chi tiêu và tự động phân loại bằng Machine Learning.",
-    version="1.0.0",
+    description="API quản lý tài chính cá nhân có xác thực tài khoản (JWT), phân tích dữ liệu chi tiêu và tự động phân loại bằng Machine Learning.",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -43,6 +58,23 @@ app.add_middleware(
 init_db()
 categorizer = ExpenseCategorizer()
 categorizer.train(fetch_all_transactions())
+
+
+def get_current_user(token: str = Depends(extract_token)) -> Dict[str, Any]:
+    payload = decode_access_token(token)
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token không hợp lệ.",
+        )
+    user = get_user_by_id(int(user_id))
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Tài khoản không tồn tại.",
+        )
+    return user
 
 
 def _flag_anomalies(transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -77,8 +109,59 @@ def health_check():
     return {"status": "ok", "service": "personal-finance-api"}
 
 
+# ---------------- Authentication Endpoints ----------------
+
+@app.post("/api/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: UserRegister):
+    email = payload.email.strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Email không đúng định dạng.")
+
+    if get_user_by_email(email):
+        raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
+
+    try:
+        user = create_user(
+            full_name=payload.full_name,
+            email=email,
+            password=payload.password,
+            seed_demo=payload.seed_demo_data,
+        )
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
+
+    token = create_access_token(user["id"], user["email"])
+    return {"access_token": token, "token_type": "bearer", "user": user}
+
+
+@app.post("/api/auth/login", response_model=AuthResponse)
+def login(payload: UserLogin):
+    user_record = get_user_by_email(payload.email)
+    if not user_record or not verify_password(payload.password, user_record["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Email hoặc mật khẩu không chính xác.",
+        )
+
+    user_out = {
+        "id": user_record["id"],
+        "full_name": user_record["full_name"],
+        "email": user_record["email"],
+        "created_at": user_record["created_at"],
+    }
+    token = create_access_token(user_out["id"], user_out["email"])
+    return {"access_token": token, "token_type": "bearer", "user": user_out}
+
+
+@app.get("/api/auth/me", response_model=UserOut)
+def get_me(current_user: Dict[str, Any] = Depends(get_current_user)):
+    return current_user
+
+
+# ---------------- Core Finance & ML Endpoints (Protected) ----------------
+
 @app.get("/api/categories")
-def get_categories():
+def get_categories(current_user: Dict[str, Any] = Depends(get_current_user)):
     return {
         "expense": EXPENSE_CATEGORIES,
         "income": INCOME_CATEGORIES,
@@ -91,8 +174,9 @@ def list_transactions(
     category: Optional[str] = Query(None),
     tx_type: Optional[str] = Query(None, alias="type"),
     search: Optional[str] = Query(None),
+    current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    all_tx = _flag_anomalies(fetch_all_transactions())
+    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"]))
     results = []
     for tx in all_tx:
         if month and not tx["date"].startswith(month):
@@ -108,7 +192,10 @@ def list_transactions(
 
 
 @app.post("/api/transactions", response_model=TransactionOut)
-def create_transaction(payload: TransactionCreate):
+def create_transaction(
+    payload: TransactionCreate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     category = (payload.category or "").strip()
     ml_confidence: Optional[float] = None
 
@@ -125,10 +212,11 @@ def create_transaction(payload: TransactionCreate):
     cur = conn.cursor()
     cur.execute(
         """
-        INSERT INTO transactions (date, description, amount, type, category, payment_method, ml_confidence)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO transactions (user_id, date, description, amount, type, category, payment_method, ml_confidence)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
+            current_user["id"],
             payload.date,
             payload.description.strip(),
             payload.amount,
@@ -142,7 +230,7 @@ def create_transaction(payload: TransactionCreate):
     conn.commit()
     conn.close()
 
-    all_tx = _flag_anomalies(fetch_all_transactions())
+    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"]))
     for tx in all_tx:
         if tx["id"] == new_id:
             return tx
@@ -150,10 +238,16 @@ def create_transaction(payload: TransactionCreate):
 
 
 @app.delete("/api/transactions/{tx_id}")
-def delete_transaction(tx_id: int):
+def delete_transaction(
+    tx_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     conn = get_connection()
     cur = conn.cursor()
-    cur.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
+    cur.execute(
+        "DELETE FROM transactions WHERE id = ? AND user_id = ?",
+        (tx_id, current_user["id"]),
+    )
     deleted = cur.rowcount
     conn.commit()
     conn.close()
@@ -163,24 +257,30 @@ def delete_transaction(tx_id: int):
 
 
 @app.post("/api/ml/predict", response_model=PredictResponse)
-def predict_category(payload: PredictRequest):
+def predict_category(
+    payload: PredictRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     return categorizer.predict(payload.description, payload.type)
 
 
 @app.get("/api/ml/metrics")
-def get_ml_metrics():
+def get_ml_metrics(current_user: Dict[str, Any] = Depends(get_current_user)):
     return categorizer.metrics
 
 
 @app.post("/api/ml/retrain")
-def retrain_ml_model():
-    metrics = categorizer.train(fetch_all_transactions())
+def retrain_ml_model(current_user: Dict[str, Any] = Depends(get_current_user)):
+    metrics = categorizer.train(fetch_user_transactions(current_user["id"]))
     return {"status": "retrained", "metrics": metrics}
 
 
 @app.get("/api/analytics/summary")
-def get_analytics_summary(month: Optional[str] = Query(None, description="YYYY-MM or empty for all")):
-    all_tx = _flag_anomalies(fetch_all_transactions())
+def get_analytics_summary(
+    month: Optional[str] = Query(None, description="YYYY-MM or empty for all"),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"]))
     months = sorted(list({tx["date"][:7] for tx in all_tx}))
 
     filtered = [tx for tx in all_tx if (not month or month == "all" or tx["date"].startswith(month))]
@@ -190,12 +290,10 @@ def get_analytics_summary(month: Optional[str] = Query(None, description="YYYY-M
     net_balance = total_income - total_expense
     savings_rate = round((net_balance / total_income) * 100, 1) if total_income > 0 else 0.0
 
-    # Unique days with transactions for daily average
     dates = sorted({tx["date"] for tx in filtered if tx["type"] == "expense"})
     active_days = max(len(dates), 1)
     avg_daily_expense = round(total_expense / active_days, 0)
 
-    # Top spending category
     cat_totals: Dict[str, float] = defaultdict(float)
     for tx in filtered:
         if tx["type"] == "expense":
@@ -204,7 +302,6 @@ def get_analytics_summary(month: Optional[str] = Query(None, description="YYYY-M
     top_category = max(cat_totals.items(), key=lambda x: x[1])[0] if cat_totals else "Chưa có"
     top_category_amount = cat_totals.get(top_category, 0.0)
 
-    # Month-over-Month expense change
     mom_change = None
     if month and month != "all" and month in months:
         idx = months.index(month)
@@ -238,8 +335,8 @@ def get_analytics_summary(month: Optional[str] = Query(None, description="YYYY-M
 
 
 @app.get("/api/analytics/monthly")
-def get_monthly_cashflow():
-    all_tx = fetch_all_transactions()
+def get_monthly_cashflow(current_user: Dict[str, Any] = Depends(get_current_user)):
+    all_tx = fetch_user_transactions(current_user["id"])
     monthly: Dict[str, Dict[str, float]] = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
     for tx in all_tx:
         m = tx["date"][:7]
@@ -262,8 +359,11 @@ def get_monthly_cashflow():
 
 
 @app.get("/api/analytics/categories")
-def get_category_breakdown(month: Optional[str] = Query(None)):
-    all_tx = fetch_all_transactions()
+def get_category_breakdown(
+    month: Optional[str] = Query(None),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    all_tx = fetch_user_transactions(current_user["id"])
     filtered = [
         tx
         for tx in all_tx
@@ -271,11 +371,13 @@ def get_category_breakdown(month: Optional[str] = Query(None)):
     ]
 
     conn = get_connection()
-    budget_rows = conn.execute("SELECT category, monthly_limit FROM budgets").fetchall()
+    budget_rows = conn.execute(
+        "SELECT category, monthly_limit FROM budgets WHERE user_id = ?",
+        (current_user["id"],),
+    ).fetchall()
     conn.close()
     budgets = {r["category"]: r["monthly_limit"] for r in budget_rows}
 
-    # If viewing all months, scale budget by number of distinct months
     month_count = len({tx["date"][:7] for tx in all_tx}) if (not month or month == "all") else 1
     month_count = max(month_count, 1)
 
@@ -310,14 +412,17 @@ def get_category_breakdown(month: Optional[str] = Query(None)):
 
 
 @app.put("/api/budgets")
-def update_budget(payload: BudgetUpdate):
+def update_budget(
+    payload: BudgetUpdate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     conn = get_connection()
     conn.execute(
         """
-        INSERT INTO budgets (category, monthly_limit) VALUES (?, ?)
-        ON CONFLICT(category) DO UPDATE SET monthly_limit = excluded.monthly_limit
+        INSERT INTO budgets (user_id, category, monthly_limit) VALUES (?, ?, ?)
+        ON CONFLICT(user_id, category) DO UPDATE SET monthly_limit = excluded.monthly_limit
         """,
-        (payload.category, payload.monthly_limit),
+        (current_user["id"], payload.category, payload.monthly_limit),
     )
     conn.commit()
     conn.close()
@@ -325,7 +430,10 @@ def update_budget(payload: BudgetUpdate):
 
 
 @app.post("/api/transactions/import-csv")
-async def import_csv(file: UploadFile = File(...)):
+async def import_csv(
+    file: UploadFile = File(...),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Vui lòng tải lên tệp định dạng .csv")
 
@@ -380,10 +488,10 @@ async def import_csv(file: UploadFile = File(...)):
 
         cur.execute(
             """
-            INSERT INTO transactions (date, description, amount, type, category, payment_method, ml_confidence)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO transactions (user_id, date, description, amount, type, category, payment_method, ml_confidence)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (tx_date, desc, amount, tx_type, category, payment_method, ml_conf),
+            (current_user["id"], tx_date, desc, amount, tx_type, category, payment_method, ml_conf),
         )
         inserted += 1
 
@@ -396,8 +504,11 @@ async def import_csv(file: UploadFile = File(...)):
 
 
 @app.get("/api/transactions/export-csv")
-def export_csv(month: Optional[str] = Query(None)):
-    all_tx = fetch_all_transactions()
+def export_csv(
+    month: Optional[str] = Query(None),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    all_tx = fetch_user_transactions(current_user["id"])
     filtered = [tx for tx in all_tx if (not month or month == "all" or tx["date"].startswith(month))]
 
     output = io.StringIO()
@@ -424,7 +535,7 @@ def export_csv(month: Optional[str] = Query(None)):
 
 
 @app.post("/api/demo/reset")
-def reset_demo():
-    count = reset_demo_data()
-    metrics = categorizer.train(fetch_all_transactions())
+def reset_demo(current_user: Dict[str, Any] = Depends(get_current_user)):
+    count = reset_demo_data(current_user["id"])
+    metrics = categorizer.train(fetch_user_transactions(current_user["id"]))
     return {"reset": True, "transactions_seeded": count, "metrics": metrics}

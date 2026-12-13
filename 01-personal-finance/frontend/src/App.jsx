@@ -5,8 +5,11 @@ import {
   Download,
   RotateCcw,
   Calendar,
+  LogOut,
+  UserCircle2,
 } from 'lucide-react';
-import { api } from './api';
+import { api, getToken, setToken } from './api';
+import AuthPage from './components/AuthPage';
 import KpiCards from './components/KpiCards';
 import CashflowChart from './components/CashflowChart';
 import CategoryPieChart from './components/CategoryPieChart';
@@ -16,6 +19,9 @@ import MlModelCard from './components/MlModelCard';
 import TransactionTable from './components/TransactionTable';
 
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [categories, setCategories] = useState({ expense: [], income: [] });
   const [summary, setSummary] = useState(null);
@@ -35,7 +41,30 @@ export default function App() {
     setTimeout(() => setToast(''), 4000);
   };
 
+  const handleLogout = useCallback(() => {
+    setToken('');
+    setUser(null);
+    setSummary(null);
+    setTransactions([]);
+    setSelectedMonth('all');
+  }, []);
+
+  // Verify existing JWT token on initial load
+  useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+    api
+      .getMe()
+      .then((me) => setUser(me))
+      .catch(() => setToken(''))
+      .finally(() => setAuthChecking(false));
+  }, []);
+
   const loadAll = useCallback(async () => {
+    if (!user) return;
     setError('');
     try {
       const [catRes, sumRes, monRes, brkRes, txRes, mlRes] = await Promise.all([
@@ -59,17 +88,24 @@ export default function App() {
       setTransactions(txRes);
       setMlMetrics(mlRes);
     } catch (err) {
+      if (err.status === 401) {
+        handleLogout();
+        return;
+      }
       setError(
         `Không thể kết nối Backend API (${err.message}). Hãy đảm bảo FastAPI đang chạy ở cổng 8000.`
       );
     } finally {
       setLoading(false);
     }
-  }, [selectedMonth, filters]);
+  }, [user, selectedMonth, filters, handleLogout]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (user) {
+      setLoading(true);
+      loadAll();
+    }
+  }, [user, loadAll]);
 
   const handleDelete = async (id) => {
     await api.deleteTransaction(id);
@@ -95,10 +131,29 @@ export default function App() {
 
   const handleResetDemo = async () => {
     const res = await api.resetDemo();
-    showToast(`Đã khôi phục ${res.transactions_seeded} giao dịch mẫu.`);
+    showToast(`Đã khôi phục ${res.transactions_seeded} giao dịch mẫu cho tài khoản của bạn.`);
     setSelectedMonth('all');
     loadAll();
   };
+
+  if (authChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Đang kiểm tra phiên đăng nhập...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthPage
+        onAuthSuccess={(loggedInUser) => {
+          setUser(loggedInUser);
+          setSelectedMonth('all');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 pb-12">
@@ -170,6 +225,24 @@ export default function App() {
               <RotateCcw className="h-3.5 w-3.5" />
               Reset mẫu
             </button>
+
+            <div className="flex items-center gap-2 border-l border-slate-200 pl-2">
+              <div
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-800"
+                title={user.email}
+              >
+                <UserCircle2 className="h-4 w-4 text-indigo-600" />
+                <span className="max-w-28 truncate">{user.full_name}</span>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+                title="Đăng xuất"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Đăng xuất
+              </button>
+            </div>
           </div>
         </div>
       </header>
