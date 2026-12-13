@@ -1,0 +1,6 @@
+date,description,amount,type,category,payment_method
+2026-12-13,Phở gà đặc biệt sáng,55000,expense,,Tiền mặt
+2026-12-13,GrabBike đi học thêm SQL,38000,expense,,Ví điện tử
+2026-12-13,Mua sách Hands-On Machine Learning,320000,expense,,Chuyển khoản
+2026-12-13,Đóng tiền mạng wifi FPT,220000,expense,,Chuyển khoản
+2026-12-13,Lương dạy gia sư Python cuối tuần,950000,income,,Chuyển khoản
