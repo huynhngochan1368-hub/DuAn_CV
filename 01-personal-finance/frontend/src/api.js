@@ -116,6 +116,18 @@ export const api = {
   },
   resetDemo: () => request('/api/demo/reset', { method: 'POST' }),
 
+  // Rewards & Daily Check-in
+  getRewardsStatus: () => request('/api/rewards/status'),
+  dailyCheckin: () => request('/api/rewards/checkin', { method: 'POST' }),
+  claimMission: (missionKey) =>
+    request(`/api/rewards/missions/${encodeURIComponent(missionKey)}/claim`, {
+      method: 'POST',
+    }),
+  unlockBadge: (badgeKey) =>
+    request(`/api/rewards/badges/${encodeURIComponent(badgeKey)}/unlock`, {
+      method: 'POST',
+    }),
+
   // Admin Only
   getAdminOverview: () => request('/api/admin/overview'),
   retrainAdminMl: () => request('/api/admin/ml/retrain', { method: 'POST' }),

@@ -124,7 +124,7 @@ def init_db() -> None:
     conn = get_connection()
     cur = conn.cursor()
 
-    # Check if schema needs upgrade (missing role on users or fund_type on transactions/budgets)
+    # Check if schema needs upgrade
     user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
     tx_cols = [r["name"] for r in cur.execute("PRAGMA table_info(transactions)").fetchall()]
     budget_cols = [r["name"] for r in cur.execute("PRAGMA table_info(budgets)").fetchall()]
@@ -142,7 +142,60 @@ def init_db() -> None:
             email TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
+            coins INTEGER NOT NULL DEFAULT 0,
+            points INTEGER NOT NULL DEFAULT 0,
+            streak_days INTEGER NOT NULL DEFAULT 0,
+            last_checkin_date TEXT,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+    # Non-destructive column migration for rewards fields
+    user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
+    if "coins" not in user_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN coins INTEGER NOT NULL DEFAULT 0")
+    if "points" not in user_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN points INTEGER NOT NULL DEFAULT 0")
+    if "streak_days" not in user_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN streak_days INTEGER NOT NULL DEFAULT 0")
+    if "last_checkin_date" not in user_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN last_checkin_date TEXT")
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS daily_checkins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            checkin_date TEXT NOT NULL,
+            coins_earned INTEGER NOT NULL DEFAULT 10,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, checkin_date),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS claimed_missions (
+            user_id INTEGER NOT NULL,
+            mission_key TEXT NOT NULL,
+            claim_date TEXT NOT NULL,
+            PRIMARY KEY (user_id, mission_key, claim_date),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS unlocked_badges (
+            user_id INTEGER NOT NULL,
+            badge_key TEXT NOT NULL,
+            unlocked_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, badge_key),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
         """
     )
@@ -194,7 +247,10 @@ def init_db() -> None:
     demo_row = cur.execute("SELECT id FROM users WHERE email = ?", (DEMO_EMAIL,)).fetchone()
     if not demo_row:
         cur.execute(
-            "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'user')",
+            """
+            INSERT INTO users (full_name, email, password_hash, role, coins, points, streak_days)
+            VALUES (?, ?, ?, 'user', 65, 120, 3)
+            """,
             (DEMO_FULL_NAME, DEMO_EMAIL, hash_password(DEMO_PASSWORD)),
         )
         demo_id = cur.lastrowid
@@ -221,7 +277,7 @@ def create_user(
         seed_user_demo_transactions(conn, user_id)
     conn.commit()
     row = cur.execute(
-        "SELECT id, full_name, email, role, created_at FROM users WHERE id = ?",
+        "SELECT id, full_name, email, role, coins, points, streak_days, last_checkin_date, created_at FROM users WHERE id = ?",
         (user_id,),
     ).fetchone()
     conn.close()
@@ -231,7 +287,7 @@ def create_user(
 def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     conn = get_connection()
     row = conn.execute(
-        "SELECT id, full_name, email, role, password_hash, created_at FROM users WHERE email = ?",
+        "SELECT id, full_name, email, role, coins, points, streak_days, last_checkin_date, password_hash, created_at FROM users WHERE email = ?",
         (email.strip().lower(),),
     ).fetchone()
     conn.close()
@@ -241,7 +297,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
 def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
     conn = get_connection()
     row = conn.execute(
-        "SELECT id, full_name, email, role, created_at FROM users WHERE id = ?",
+        "SELECT id, full_name, email, role, coins, points, streak_days, last_checkin_date, created_at FROM users WHERE id = ?",
         (user_id,),
     ).fetchone()
     conn.close()
@@ -275,7 +331,7 @@ def update_user_role(user_id: int, role: str) -> Optional[Dict[str, Any]]:
     cur.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
     conn.commit()
     row = cur.execute(
-        "SELECT id, full_name, email, role, created_at FROM users WHERE id = ?",
+        "SELECT id, full_name, email, role, coins, points, streak_days, last_checkin_date, created_at FROM users WHERE id = ?",
         (user_id,),
     ).fetchone()
     conn.close()

@@ -2,6 +2,7 @@ import io
 import csv
 import sqlite3
 from collections import defaultdict
+from datetime import date, timedelta
 from typing import List, Optional, Dict, Any
 
 import numpy as np
@@ -161,6 +162,10 @@ def login(payload: UserLogin):
         "full_name": user_record["full_name"],
         "email": user_record["email"],
         "role": user_record["role"],
+        "coins": user_record["coins"],
+        "points": user_record["points"],
+        "streak_days": user_record["streak_days"],
+        "last_checkin_date": user_record["last_checkin_date"],
         "created_at": user_record["created_at"],
     }
     token = create_access_token(user_out["id"], user_out["email"])
@@ -607,6 +612,256 @@ def export_csv(
 def reset_demo(current_user: Dict[str, Any] = Depends(get_current_user)):
     count = reset_demo_data(current_user["id"])
     return {"reset": True, "transactions_seeded": count}
+
+
+# ---------------- Rewards, Daily Check-in & Coins Endpoints ----------------
+
+CHECKIN_REWARDS = [10, 15, 20, 25, 30, 40, 100]
+
+REWARD_BADGES = [
+    {"key": "starter_piggy", "name": "Heo Đất Tân Thủ", "cost": 30, "icon": "piggy"},
+    {"key": "streak_keeper", "name": "Giữ Lửa Kỷ Luật", "cost": 80, "icon": "flame"},
+    {"key": "couple_goal", "name": "Quỹ Đôi Gắn Kết", "cost": 120, "icon": "heart"},
+    {"key": "saving_master", "name": "Cao Thủ Tiết Kiệm", "cost": 200, "icon": "trophy"},
+]
+
+
+def _get_daily_missions(conn: sqlite3.Connection, user_id: int, today_str: str) -> List[Dict[str, Any]]:
+    checked_in = (
+        conn.execute(
+            "SELECT 1 FROM daily_checkins WHERE user_id = ? AND checkin_date = ?",
+            (user_id, today_str),
+        ).fetchone()
+        is not None
+    )
+    tx_today = conn.execute(
+        "SELECT COUNT(*) FROM transactions WHERE user_id = ? AND date = ?",
+        (user_id, today_str),
+    ).fetchone()[0]
+    budget_set = conn.execute(
+        "SELECT COUNT(*) FROM budgets WHERE user_id = ? AND monthly_limit > 0",
+        (user_id,),
+    ).fetchone()[0]
+
+    claimed_rows = conn.execute(
+        "SELECT mission_key FROM claimed_missions WHERE user_id = ? AND claim_date = ?",
+        (user_id, today_str),
+    ).fetchall()
+    claimed_keys = {r["mission_key"] for r in claimed_rows}
+
+    return [
+        {
+            "key": "daily_checkin",
+            "title": "Điểm danh hôm nay",
+            "reward_coins": 10,
+            "reward_points": 10,
+            "completed": checked_in,
+            "claimed": checked_in,  # auto-awarded on check-in
+            "auto": True,
+        },
+        {
+            "key": "log_transaction",
+            "title": "Ghi ít nhất 1 giao dịch hôm nay",
+            "reward_coins": 15,
+            "reward_points": 20,
+            "completed": tx_today >= 1,
+            "claimed": "log_transaction" in claimed_keys,
+            "auto": False,
+        },
+        {
+            "key": "set_budget",
+            "title": "Đặt hạn mức cho 1 hạng mục",
+            "reward_coins": 20,
+            "reward_points": 25,
+            "completed": budget_set >= 1,
+            "claimed": "set_budget" in claimed_keys,
+            "auto": False,
+        },
+    ]
+
+
+@app.get("/api/rewards/status")
+def get_rewards_status(current_user: Dict[str, Any] = Depends(get_current_user)):
+    today_str = date.today().isoformat()
+    conn = get_connection()
+
+    checked_in_today = (
+        conn.execute(
+            "SELECT 1 FROM daily_checkins WHERE user_id = ? AND checkin_date = ?",
+            (current_user["id"], today_str),
+        ).fetchone()
+        is not None
+    )
+
+    missions = _get_daily_missions(conn, current_user["id"], today_str)
+
+    unlocked_rows = conn.execute(
+        "SELECT badge_key FROM unlocked_badges WHERE user_id = ?",
+        (current_user["id"],),
+    ).fetchall()
+    unlocked_keys = {r["badge_key"] for r in unlocked_rows}
+    conn.close()
+
+    streak = current_user.get("streak_days", 0)
+    current_day_index = ((streak - 1) % 7) + 1 if streak > 0 else 0
+    next_day_index = (streak % 7) + 1 if not checked_in_today else current_day_index
+
+    week_plan = []
+    for i, reward in enumerate(CHECKIN_REWARDS, start=1):
+        done = i <= current_day_index if (checked_in_today or streak > 0) else False
+        if not checked_in_today and streak > 0 and streak % 7 == 0:
+            done = False
+        week_plan.append(
+            {
+                "day": i,
+                "coins": reward,
+                "claimed": done,
+                "is_today": (not checked_in_today) and (i == next_day_index),
+            }
+        )
+
+    badges = [
+        {**b, "unlocked": b["key"] in unlocked_keys}
+        for b in REWARD_BADGES
+    ]
+
+    return {
+        "coins": current_user.get("coins", 0),
+        "points": current_user.get("points", 0),
+        "streak_days": streak,
+        "checked_in_today": checked_in_today,
+        "week_plan": week_plan,
+        "missions": missions,
+        "badges": badges,
+    }
+
+
+@app.post("/api/rewards/checkin")
+def daily_checkin(current_user: Dict[str, Any] = Depends(get_current_user)):
+    today = date.today()
+    today_str = today.isoformat()
+    yesterday_str = (today - timedelta(days=1)).isoformat()
+
+    conn = get_connection()
+    cur = conn.cursor()
+    exists = cur.execute(
+        "SELECT 1 FROM daily_checkins WHERE user_id = ? AND checkin_date = ?",
+        (current_user["id"], today_str),
+    ).fetchone()
+    if exists:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Bạn đã điểm danh hôm nay rồi!")
+
+    last_date = current_user.get("last_checkin_date")
+    prev_streak = current_user.get("streak_days", 0)
+    new_streak = (prev_streak + 1) if last_date == yesterday_str else 1
+    coins_earned = CHECKIN_REWARDS[(new_streak - 1) % 7]
+    points_earned = 10
+
+    cur.execute(
+        "INSERT INTO daily_checkins (user_id, checkin_date, coins_earned) VALUES (?, ?, ?)",
+        (current_user["id"], today_str, coins_earned),
+    )
+    cur.execute(
+        """
+        UPDATE users
+        SET coins = coins + ?, points = points + ?, streak_days = ?, last_checkin_date = ?
+        WHERE id = ?
+        """,
+        (coins_earned, points_earned, new_streak, today_str, current_user["id"]),
+    )
+    conn.commit()
+    conn.close()
+
+    updated_user = get_user_by_id(current_user["id"])
+    return {
+        "checked_in": True,
+        "coins_earned": coins_earned,
+        "points_earned": points_earned,
+        "streak_days": new_streak,
+        "user": updated_user,
+    }
+
+
+@app.post("/api/rewards/missions/{mission_key}/claim")
+def claim_mission(
+    mission_key: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    today_str = date.today().isoformat()
+    conn = get_connection()
+    missions = _get_daily_missions(conn, current_user["id"], today_str)
+    target = next((m for m in missions if m["key"] == mission_key), None)
+
+    if not target or target.get("auto"):
+        conn.close()
+        raise HTTPException(status_code=404, detail="Nhiệm vụ không hợp lệ.")
+    if not target["completed"]:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Bạn chưa hoàn thành nhiệm vụ này hôm nay.")
+    if target["claimed"]:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Bạn đã nhận thưởng nhiệm vụ này hôm nay.")
+
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO claimed_missions (user_id, mission_key, claim_date) VALUES (?, ?, ?)",
+        (current_user["id"], mission_key, today_str),
+    )
+    cur.execute(
+        "UPDATE users SET coins = coins + ?, points = points + ? WHERE id = ?",
+        (target["reward_coins"], target["reward_points"], current_user["id"]),
+    )
+    conn.commit()
+    conn.close()
+
+    return {
+        "claimed": True,
+        "coins_earned": target["reward_coins"],
+        "points_earned": target["reward_points"],
+        "user": get_user_by_id(current_user["id"]),
+    }
+
+
+@app.post("/api/rewards/badges/{badge_key}/unlock")
+def unlock_badge(
+    badge_key: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    badge = next((b for b in REWARD_BADGES if b["key"] == badge_key), None)
+    if not badge:
+        raise HTTPException(status_code=404, detail="Huy hiệu không tồn tại.")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    already = cur.execute(
+        "SELECT 1 FROM unlocked_badges WHERE user_id = ? AND badge_key = ?",
+        (current_user["id"], badge_key),
+    ).fetchone()
+    if already:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Bạn đã sở hữu huy hiệu này.")
+
+    if current_user.get("coins", 0) < badge["cost"]:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Chưa đủ xu để đổi huy hiệu này.")
+
+    cur.execute(
+        "INSERT INTO unlocked_badges (user_id, badge_key) VALUES (?, ?)",
+        (current_user["id"], badge_key),
+    )
+    cur.execute(
+        "UPDATE users SET coins = coins - ?, points = points + 30 WHERE id = ?",
+        (badge["cost"], current_user["id"]),
+    )
+    conn.commit()
+    conn.close()
+
+    return {
+        "unlocked": True,
+        "badge": badge,
+        "user": get_user_by_id(current_user["id"]),
+    }
 
 
 # ---------------- Admin Endpoints (RBAC Protected) ----------------

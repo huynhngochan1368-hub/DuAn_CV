@@ -19,6 +19,10 @@ class UserOut(BaseModel):
     full_name: str
     email: str
     role: str = "user"
+    coins: int = 0
+    points: int = 0
+    streak_days: int = 0
+    last_checkin_date: Optional[str] = None
     created_at: Optional[str] = None
 
 
