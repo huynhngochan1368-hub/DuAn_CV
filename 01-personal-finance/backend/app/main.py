@@ -34,6 +34,7 @@ from .database import (
 from .ml_model import ExpenseCategorizer
 from .schemas import (
     AuthResponse,
+    ContactCreate,
     RoleUpdate,
     UserLogin,
     UserOut,
@@ -120,6 +121,28 @@ def _flag_anomalies(transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "service": "soquy-finance-api"}
+
+
+@app.post("/api/contact", status_code=status.HTTP_201_CREATED)
+def submit_contact(payload: ContactCreate):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO contact_messages (full_name, email, subject, message)
+        VALUES (?, ?, ?, ?)
+        """,
+        (
+            payload.full_name.strip(),
+            payload.email.strip().lower(),
+            payload.subject.strip(),
+            payload.message.strip(),
+        ),
+    )
+    msg_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return {"sent": True, "id": msg_id}
 
 
 # ---------------- Authentication Endpoints ----------------
@@ -872,6 +895,11 @@ def admin_overview(admin_user: Dict[str, Any] = Depends(require_admin)):
     all_tx = fetch_all_transactions()
     personal_count = sum(1 for tx in all_tx if tx["fund_type"] == "personal")
     couple_count = sum(1 for tx in all_tx if tx["fund_type"] == "couple")
+    conn = get_connection()
+    contact_rows = conn.execute(
+        "SELECT id, full_name, email, subject, message, created_at FROM contact_messages ORDER BY id DESC LIMIT 20"
+    ).fetchall()
+    conn.close()
     return {
         "total_users": len(users),
         "admin_count": sum(1 for u in users if u["role"] == "admin"),
@@ -879,6 +907,7 @@ def admin_overview(admin_user: Dict[str, Any] = Depends(require_admin)):
         "personal_transactions": personal_count,
         "couple_transactions": couple_count,
         "users": users,
+        "contact_messages": [dict(r) for r in contact_rows],
         "ml_metrics": categorizer.metrics,
     }
 

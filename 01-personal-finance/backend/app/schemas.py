@@ -81,3 +81,10 @@ class BudgetUpdate(BaseModel):
     category: str
     fund_type: str = Field("personal", pattern="^(personal|couple)$")
     monthly_limit: float = Field(..., ge=0)
+
+
+class ContactCreate(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=5, max_length=120)
+    subject: str = Field(..., min_length=2, max_length=150)
+    message: str = Field(..., min_length=5, max_length=1500)

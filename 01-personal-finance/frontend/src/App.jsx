@@ -14,11 +14,13 @@ import {
   Home,
   Info,
   Gift,
+  Mail,
   AlertTriangle,
 } from 'lucide-react';
 import { api, formatVND, getToken, setToken } from './api';
 import HomePage from './components/HomePage';
 import AboutPage from './components/AboutPage';
+import ContactPage from './components/ContactPage';
 import AuthPage from './components/AuthPage';
 import RewardsPage from './components/RewardsPage';
 import KpiCards from './components/KpiCards';
@@ -33,11 +35,11 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
 
-  // Page route: 'home' | 'rewards' | 'about' | 'auth' | 'admin'
+  // Page route: 'home' | 'about' | 'fund' | 'contact' | 'rewards' | 'auth' | 'admin'
   const [page, setPage] = useState('home');
   const [authMode, setAuthMode] = useState('login');
 
-  // Active fund inside logged-in Home: 'personal' | 'couple'
+  // Active fund inside Quỹ: 'personal' | 'couple'
   const [fundType, setFundType] = useState('personal');
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [categories, setCategories] = useState({ expense: [], income: [] });
@@ -81,7 +83,7 @@ export default function App() {
   }, []);
 
   const loadFinanceData = useCallback(async () => {
-    if (!user || page !== 'home') return;
+    if (!user || page !== 'fund') return;
     setError('');
     try {
       const [catRes, sumRes, monRes, brkRes, txRes] = await Promise.all([
@@ -115,7 +117,7 @@ export default function App() {
   }, [user, page, fundType, selectedMonth, filters, handleLogout]);
 
   useEffect(() => {
-    if (user && page === 'home') {
+    if (user && page === 'fund') {
       setLoading(true);
       loadFinanceData();
     }
@@ -170,8 +172,8 @@ export default function App() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] pb-12">
-      {/* Classic Web App Top Navigation */}
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6]">
+      {/* Top Navigation: Trang chủ · Giới thiệu · Quỹ · Liên hệ · Tích xu */}
       <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* Logo */}
@@ -179,7 +181,7 @@ export default function App() {
             onClick={() => setPage('home')}
             className="flex items-center gap-2 text-left"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
               <Wallet className="h-4 w-4" />
             </span>
             <span className="text-base font-extrabold tracking-tight text-slate-900">
@@ -187,7 +189,7 @@ export default function App() {
             </span>
           </button>
 
-          {/* Main Navigation Links */}
+          {/* 5 Core Nav Links */}
           <nav className="flex flex-wrap items-center gap-1">
             <button
               onClick={() => setPage('home')}
@@ -202,18 +204,6 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => (user ? setPage('rewards') : openAuth('login'))}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                page === 'rewards'
-                  ? 'bg-amber-50 text-amber-700'
-                  : 'text-slate-600 hover:bg-stone-100'
-              }`}
-            >
-              <Gift className="h-3.5 w-3.5" />
-              Tích xu
-            </button>
-
-            <button
               onClick={() => setPage('about')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                 page === 'about'
@@ -223,6 +213,42 @@ export default function App() {
             >
               <Info className="h-3.5 w-3.5" />
               Giới thiệu
+            </button>
+
+            <button
+              onClick={() => (user ? setPage('fund') : openAuth('login'))}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                page === 'fund'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'text-slate-600 hover:bg-stone-100'
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              Quỹ
+            </button>
+
+            <button
+              onClick={() => setPage('contact')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                page === 'contact'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'text-slate-600 hover:bg-stone-100'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5" />
+              Liên hệ
+            </button>
+
+            <button
+              onClick={() => (user ? setPage('rewards') : openAuth('login'))}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                page === 'rewards'
+                  ? 'bg-amber-50 text-amber-700'
+                  : 'text-slate-600 hover:bg-stone-100'
+              }`}
+            >
+              <Gift className="h-3.5 w-3.5" />
+              Tích xu
             </button>
 
             {isAdmin && (
@@ -262,7 +288,7 @@ export default function App() {
                 <button
                   onClick={() => setPage('rewards')}
                   className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
-                  title="Xem trang Tích xu & Điểm danh"
+                  title="Tích xu & Điểm danh"
                 >
                   <span className="inline-flex items-center gap-1">
                     <Coins className="h-3.5 w-3.5 text-amber-600" />
@@ -302,8 +328,19 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-5 px-4 pt-5 sm:px-6">
+      {/* Main Content */}
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 sm:px-6">
+        {page === 'home' && (
+          <HomePage
+            user={user}
+            onOpenAuth={openAuth}
+            onNavigate={setPage}
+          />
+        )}
+
         {page === 'about' && <AboutPage />}
+
+        {page === 'contact' && <ContactPage user={user} />}
 
         {page === 'auth' && !user && (
           <AuthPage
@@ -311,7 +348,7 @@ export default function App() {
             initialMode={authMode}
             onAuthSuccess={(loggedInUser) => {
               setUser(loggedInUser);
-              setPage(loggedInUser.role === 'admin' ? 'admin' : 'home');
+              setPage(loggedInUser.role === 'admin' ? 'admin' : 'fund');
             }}
           />
         )}
@@ -322,14 +359,7 @@ export default function App() {
 
         {page === 'admin' && isAdmin && <AdminPanel currentUser={user} />}
 
-        {page === 'home' && !user && (
-          <HomePage
-            onOpenAuth={openAuth}
-            onOpenAbout={() => setPage('about')}
-          />
-        )}
-
-        {page === 'home' && user && (
+        {page === 'fund' && user && (
           <>
             {/* Fund Switcher + Compact Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -507,6 +537,24 @@ export default function App() {
           </>
         )}
       </main>
+
+      {/* Clean Minimal Footer */}
+      <footer className="mt-10 border-t border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-400 sm:px-6">
+          <span className="font-semibold text-slate-600">Sổ Quỹ © 2026</span>
+          <div className="flex items-center gap-4">
+            <button onClick={() => setPage('home')} className="hover:text-emerald-700">
+              Trang chủ
+            </button>
+            <button onClick={() => setPage('about')} className="hover:text-emerald-700">
+              Giới thiệu
+            </button>
+            <button onClick={() => setPage('contact')} className="hover:text-emerald-700">
+              Liên hệ
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

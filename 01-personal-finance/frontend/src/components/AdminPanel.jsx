@@ -297,6 +297,35 @@ export default function AdminPanel({ currentUser }) {
           </table>
         </div>
       </div>
+
+      {/* Incoming Contact Messages */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="mb-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            Tin nhắn Liên hệ ({overview?.contact_messages?.length || 0})
+          </h3>
+        </div>
+        {!overview?.contact_messages?.length ? (
+          <p className="text-xs text-slate-400">Chưa có tin nhắn liên hệ nào.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {overview.contact_messages.map((m) => (
+              <div
+                key={m.id}
+                className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">
+                    {m.subject} — <span className="font-normal text-slate-600">{m.full_name} ({m.email})</span>
+                  </span>
+                  <span className="text-[11px] text-slate-400">{m.created_at}</span>
+                </div>
+                <p className="mt-1 text-slate-600">{m.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

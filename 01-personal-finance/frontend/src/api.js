@@ -128,6 +128,14 @@ export const api = {
       method: 'POST',
     }),
 
+  // Contact
+  submitContact: (payload) =>
+    request('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
   // Admin Only
   getAdminOverview: () => request('/api/admin/overview'),
   retrainAdminMl: () => request('/api/admin/ml/retrain', { method: 'POST' }),
