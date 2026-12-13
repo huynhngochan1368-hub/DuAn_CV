@@ -9,20 +9,20 @@ import {
 import { formatVND } from '../api';
 
 const COLORS = [
-  '#0f766e',
-  '#2563eb',
-  '#d97706',
   '#e11d48',
-  '#0891b2',
-  '#475569',
-  '#059669',
+  '#f43f5e',
+  '#ec4899',
+  '#fb7185',
+  '#be123c',
+  '#f472b6',
+  '#fda4af',
 ];
 
 export default function CategoryPieChart({ data }) {
   const nonZero = (data || []).filter((item) => item.amount > 0);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-rose-100 bg-white p-5">
       <div className="mb-3">
         <h2 className="text-sm font-semibold text-slate-900">
           Cơ cấu Chi tiêu Theo Hạng mục
@@ -59,7 +59,7 @@ export default function CategoryPieChart({ data }) {
                   formatter={(value) => formatVND(value)}
                   contentStyle={{
                     borderRadius: '12px',
-                    borderColor: '#e2e8f0',
+                    borderColor: '#fecdd3',
                     fontSize: '12px',
                   }}
                 />

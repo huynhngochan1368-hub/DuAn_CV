@@ -16,6 +16,8 @@ import {
   Gift,
   Mail,
   AlertTriangle,
+  Heart,
+  PiggyBank,
 } from 'lucide-react';
 import { api, formatVND, getToken, setToken } from './api';
 import HomePage from './components/HomePage';
@@ -163,7 +165,7 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-sm text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-[#FFF7F8] text-sm text-slate-500">
         Đang tải...
       </div>
     );
@@ -172,16 +174,16 @@ export default function App() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6]">
+    <div className="flex min-h-screen flex-col bg-[#FFF7F8]">
       {/* Top Navigation: Trang chủ · Giới thiệu · Quỹ · Liên hệ · Tích xu */}
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-rose-100 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
           {/* Logo */}
           <button
             onClick={() => setPage('home')}
-            className="flex items-center gap-2 text-left"
+            className="flex shrink-0 items-center gap-2 text-left"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white shadow-2xs">
               <Wallet className="h-4 w-4" />
             </span>
             <span className="text-base font-extrabold tracking-tight text-slate-900">
@@ -193,10 +195,10 @@ export default function App() {
           <nav className="flex flex-wrap items-center gap-1">
             <button
               onClick={() => setPage('home')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 page === 'home'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-600 hover:bg-stone-100'
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
               }`}
             >
               <Home className="h-3.5 w-3.5" />
@@ -205,10 +207,10 @@ export default function App() {
 
             <button
               onClick={() => setPage('about')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 page === 'about'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-600 hover:bg-stone-100'
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
               }`}
             >
               <Info className="h-3.5 w-3.5" />
@@ -216,11 +218,11 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => (user ? setPage('fund') : openAuth('login'))}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              onClick={() => setPage('fund')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 page === 'fund'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-600 hover:bg-stone-100'
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
               }`}
             >
               <Wallet className="h-3.5 w-3.5" />
@@ -229,10 +231,10 @@ export default function App() {
 
             <button
               onClick={() => setPage('contact')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 page === 'contact'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-600 hover:bg-stone-100'
+                  ? 'bg-rose-50 text-rose-600'
+                  : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
               }`}
             >
               <Mail className="h-3.5 w-3.5" />
@@ -240,11 +242,11 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => (user ? setPage('rewards') : openAuth('login'))}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              onClick={() => setPage('rewards')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                 page === 'rewards'
-                  ? 'bg-amber-50 text-amber-700'
-                  : 'text-slate-600 hover:bg-stone-100'
+                  ? 'bg-pink-50 text-pink-600'
+                  : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
               }`}
             >
               <Gift className="h-3.5 w-3.5" />
@@ -254,10 +256,10 @@ export default function App() {
             {isAdmin && (
               <button
                 onClick={() => setPage('admin')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                   page === 'admin'
-                    ? 'bg-slate-900 text-amber-300'
-                    : 'text-amber-700 hover:bg-amber-50'
+                    ? 'bg-red-700 text-white'
+                    : 'text-red-700 hover:bg-red-50'
                 }`}
               >
                 <Shield className="h-3.5 w-3.5" />
@@ -267,18 +269,22 @@ export default function App() {
           </nav>
 
           {/* Right Auth / User Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {!user ? (
               <>
                 <button
                   onClick={() => openAuth('login')}
-                  className="rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    page === 'auth' && authMode === 'login'
+                      ? 'bg-rose-50 text-rose-600'
+                      : 'text-slate-700 hover:bg-rose-50 hover:text-rose-600'
+                  }`}
                 >
                   Đăng nhập
                 </button>
                 <button
                   onClick={() => openAuth('register')}
-                  className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                  className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
                 >
                   Đăng ký
                 </button>
@@ -287,28 +293,28 @@ export default function App() {
               <>
                 <button
                   onClick={() => setPage('rewards')}
-                  className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
+                  className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
                   title="Tích xu & Điểm danh"
                 >
                   <span className="inline-flex items-center gap-1">
-                    <Coins className="h-3.5 w-3.5 text-amber-600" />
+                    <Coins className="h-3.5 w-3.5 text-rose-600" />
                     {user.coins || 0}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 text-orange-600">
+                  <span className="inline-flex items-center gap-0.5 text-red-600">
                     <Flame className="h-3.5 w-3.5" />
                     {user.streak_days || 0}
                   </span>
                 </button>
 
-                <div className="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs">
+                <div className="flex items-center gap-1.5 rounded-xl border border-rose-100 bg-rose-50/50 px-2.5 py-1 text-xs">
                   <span className="max-w-24 truncate font-semibold text-slate-800">
                     {user.full_name}
                   </span>
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                       isAdmin
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-emerald-100 text-emerald-800'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-pink-100 text-pink-700'
                     }`}
                   >
                     {isAdmin ? 'Admin' : 'User'}
@@ -317,7 +323,7 @@ export default function App() {
 
                 <button
                   onClick={handleLogout}
-                  className="rounded-xl border border-stone-200 bg-white p-1.5 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                  className="rounded-xl border border-rose-100 bg-white p-1.5 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                   title="Đăng xuất"
                 >
                   <LogOut className="h-4 w-4" />
@@ -353,23 +359,115 @@ export default function App() {
           />
         )}
 
-        {page === 'rewards' && user && (
-          <RewardsPage onUserUpdated={(updatedUser) => setUser(updatedUser)} />
+        {page === 'rewards' && (
+          <RewardsPage
+            user={user}
+            onOpenAuth={openAuth}
+            onUserUpdated={(updatedUser) => setUser(updatedUser)}
+          />
         )}
 
         {page === 'admin' && isAdmin && <AdminPanel currentUser={user} />}
 
+        {/* Guest Preview for Quỹ */}
+        {page === 'fund' && !user && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs">
+              <p className="font-medium text-rose-900">
+                Đăng nhập để ghi chép giao dịch và đặt hạn mức cho Quỹ cá nhân &amp; Quỹ cặp đôi.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => openAuth('login')}
+                  className="rounded-xl bg-rose-600 px-3.5 py-1.5 font-semibold text-white hover:bg-rose-700"
+                >
+                  Đăng nhập
+                </button>
+                <button
+                  onClick={() => openAuth('register')}
+                  className="rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-50"
+                >
+                  Đăng ký
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-3xl border border-rose-100 bg-white p-6">
+                <div className="flex items-center gap-3">
+                  <span className="rounded-2xl bg-rose-100 p-3 text-rose-600">
+                    <User className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Quỹ Cá Nhân</h2>
+                    <p className="text-xs text-slate-500">Thu chi hằng ngày &amp; tiết kiệm riêng</p>
+                  </div>
+                </div>
+                <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
+                    <p className="text-slate-500">Hạn mức mặc định</p>
+                    <p className="mt-1 text-lg font-extrabold text-rose-600">0 ₫</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
+                    <p className="text-slate-500">Hạng mục quản lý</p>
+                    <p className="mt-1 text-lg font-extrabold text-slate-900">7 nhóm</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-pink-100 bg-white p-6">
+                <div className="flex items-center gap-3">
+                  <span className="rounded-2xl bg-red-100 p-3 text-red-600">
+                    <Heart className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Quỹ Cặp Đôi</h2>
+                    <p className="text-xs text-slate-500">Đóng góp chung &amp; chi tiêu hai người</p>
+                  </div>
+                </div>
+                <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
+                    <p className="text-slate-500">Theo dõi đóng góp</p>
+                    <p className="mt-1 text-lg font-extrabold text-red-600">Mình &amp; Người ấy</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
+                    <p className="text-slate-500">Biểu đồ trực quan</p>
+                    <p className="mt-1 text-lg font-extrabold text-slate-900">Theo tháng</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-rose-200 bg-white p-8 text-center">
+              <PiggyBank className="h-9 w-9 text-rose-500" />
+              <h3 className="mt-3 text-base font-bold text-slate-900">
+                Bắt đầu sổ chi tiêu của riêng bạn
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Mọi hạng mục khởi tạo từ 0 ₫ để bạn tự cập nhật hạn mức chính thức.
+              </p>
+              <button
+                onClick={() => openAuth('register')}
+                className="mt-4 rounded-2xl bg-rose-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Tạo tài khoản miễn phí
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Logged-in Quỹ Workspace */}
         {page === 'fund' && user && (
           <>
             {/* Fund Switcher + Compact Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 rounded-2xl border border-stone-200 bg-white p-1">
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-rose-100 bg-white p-1">
                 <button
                   onClick={() => handleSwitchFund('personal')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                     fundType === 'personal'
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-slate-600 hover:bg-stone-50'
+                      ? 'bg-rose-600 text-white'
+                      : 'text-slate-600 hover:bg-rose-50'
                   }`}
                 >
                   <User className="h-3.5 w-3.5" />
@@ -379,8 +477,8 @@ export default function App() {
                   onClick={() => handleSwitchFund('couple')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                     fundType === 'couple'
-                      ? 'bg-rose-500 text-white'
-                      : 'text-slate-600 hover:bg-stone-50'
+                      ? 'bg-red-600 text-white'
+                      : 'text-slate-600 hover:bg-rose-50'
                   }`}
                 >
                   <Users className="h-3.5 w-3.5" />
@@ -389,8 +487,8 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs">
-                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-2.5 py-1.5 text-xs">
+                  <Calendar className="h-3.5 w-3.5 text-rose-400" />
                   <select
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(e.target.value)}
@@ -417,7 +515,7 @@ export default function App() {
                 />
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-stone-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Nhập CSV
@@ -425,7 +523,7 @@ export default function App() {
 
                 <a
                   href={api.exportCsvUrl(fundType, selectedMonth)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-stone-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Xuất CSV
@@ -433,7 +531,7 @@ export default function App() {
 
                 <button
                   onClick={handleResetDemo}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-stone-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
                   title="Nạp dữ liệu mẫu"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -443,13 +541,13 @@ export default function App() {
             </div>
 
             {toast && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800">
                 {toast}
               </div>
             )}
 
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-700">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700">
                 {error}
               </div>
             )}
@@ -467,17 +565,17 @@ export default function App() {
                     {summary.contributors.map((c) => (
                       <div
                         key={c.name}
-                        className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white px-4 py-3 text-xs"
+                        className="flex items-center justify-between rounded-2xl border border-rose-100 bg-white px-4 py-3 text-xs"
                       >
                         <span className="font-bold text-slate-800">{c.name}</span>
                         <div className="text-right">
                           {c.contributed > 0 && (
-                            <p className="font-semibold text-emerald-700">
+                            <p className="font-semibold text-rose-600">
                               +{formatVND(c.contributed)}
                             </p>
                           )}
                           {c.spent > 0 && (
-                            <p className="font-medium text-rose-600">
+                            <p className="font-medium text-red-600">
                               -{formatVND(c.spent)}
                             </p>
                           )}
@@ -488,8 +586,8 @@ export default function App() {
                 )}
 
                 {summary?.anomalies?.length > 0 && (
-                  <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
                     <span>
                       Chi cao bất thường: <strong>{summary.anomalies[0].description}</strong> (
                       {formatVND(summary.anomalies[0].amount)})
@@ -539,17 +637,17 @@ export default function App() {
       </main>
 
       {/* Clean Minimal Footer */}
-      <footer className="mt-10 border-t border-stone-200 bg-white">
+      <footer className="mt-10 border-t border-rose-100 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-400 sm:px-6">
-          <span className="font-semibold text-slate-600">Sổ Quỹ © 2026</span>
+          <span className="font-semibold text-rose-600">Sổ Quỹ © 2026</span>
           <div className="flex items-center gap-4">
-            <button onClick={() => setPage('home')} className="hover:text-emerald-700">
+            <button onClick={() => setPage('home')} className="hover:text-rose-600">
               Trang chủ
             </button>
-            <button onClick={() => setPage('about')} className="hover:text-emerald-700">
+            <button onClick={() => setPage('about')} className="hover:text-rose-600">
               Giới thiệu
             </button>
-            <button onClick={() => setPage('contact')} className="hover:text-emerald-700">
+            <button onClick={() => setPage('contact')} className="hover:text-rose-600">
               Liên hệ
             </button>
           </div>

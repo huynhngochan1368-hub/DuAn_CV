@@ -20,7 +20,6 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
     setContributor(fundType === 'couple' ? (type === 'income' ? 'Mình' : 'Quỹ chung') : 'Mình');
   }, [fundType, type]);
 
-  // Subtle background category suggestion without noisy AI branding
   useEffect(() => {
     const trimmed = description.trim();
     if (trimmed.length < 3) {
@@ -77,18 +76,18 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-rose-100 bg-white p-5">
       <div className="mb-4">
         <h2 className="text-sm font-semibold text-slate-900">
           Ghi chép Giao dịch ({fundType === 'couple' ? 'Quỹ cặp đôi' : 'Quỹ cá nhân'})
         </h2>
         <p className="text-xs text-slate-500">
-          Nhập nội dung giao dịch, hệ thống sẽ tự gợi ý hạng mục phù hợp
+          Nhập nội dung để lưu nhanh vào sổ
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-rose-50 p-1">
           <button
             type="button"
             onClick={() => {
@@ -97,8 +96,8 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
             }}
             className={`rounded-lg py-1.5 text-xs font-semibold transition ${
               type === 'expense'
-                ? 'bg-white text-rose-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-red-600 shadow-xs'
+                : 'text-slate-500 hover:text-rose-600'
             }`}
           >
             Chi tiêu
@@ -111,8 +110,8 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
             }}
             className={`rounded-lg py-1.5 text-xs font-semibold transition ${
               type === 'income'
-                ? 'bg-white text-emerald-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-pink-600 shadow-xs'
+                : 'text-slate-500 hover:text-rose-600'
             }`}
           >
             {fundType === 'couple' ? 'Đóng góp quỹ' : 'Thu nhập'}
@@ -131,17 +130,17 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
               fundType === 'couple'
                 ? type === 'income'
                   ? 'VD: Góp quỹ cặp đôi tháng 12...'
-                  : 'VD: Ăn lẩu cuối tuần, Xem phim CGV...'
+                  : 'VD: Ăn lẩu cuối tuần, Xem phim...'
                 : type === 'income'
                 ? 'VD: Lương tháng 12, Dạy gia sư...'
                 : 'VD: Phở bò, Đổ xăng, Tiền trọ...'
             }
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+            className="w-full rounded-xl border border-rose-100 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
           />
           {suggestedCategory && !category && (
             <p className="mt-1.5 text-[11px] text-slate-500">
-              Gợi ý tự động:{' '}
-              <span className="font-semibold text-teal-700">{suggestedCategory}</span>
+              Gợi ý:{' '}
+              <span className="font-semibold text-rose-600">{suggestedCategory}</span>
             </p>
           )}
         </div>
@@ -158,7 +157,7 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="50000"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+              className="w-full rounded-xl border border-rose-100 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
             />
           </div>
 
@@ -170,7 +169,7 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+              className="w-full rounded-xl border border-rose-100 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
             />
           </div>
         </div>
@@ -183,7 +182,7 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-rose-100 bg-white px-2.5 py-2 text-xs focus:border-rose-500 focus:outline-none"
             >
               <option value="">Tự phân loại</option>
               {activeCategories.map((c) => (
@@ -201,7 +200,7 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-rose-100 bg-white px-2.5 py-2 text-xs focus:border-rose-500 focus:outline-none"
             >
               <option value="Chuyển khoản">Chuyển khoản</option>
               <option value="Tiền mặt">Tiền mặt</option>
@@ -218,7 +217,7 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
               <select
                 value={contributor}
                 onChange={(e) => setContributor(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-rose-100 bg-white px-2.5 py-2 text-xs focus:border-rose-500 focus:outline-none"
               >
                 <option value="Mình">Mình</option>
                 <option value="Người ấy">Người ấy</option>
@@ -228,12 +227,12 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
           )}
         </div>
 
-        {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+        {error && <p className="text-xs font-medium text-red-600">{error}</p>}
 
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
         >
           <PlusCircle className="h-4 w-4" />
           {submitting ? 'Đang lưu...' : 'Lưu giao dịch'}

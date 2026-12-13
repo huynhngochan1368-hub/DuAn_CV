@@ -22,15 +22,15 @@ export default function CashflowChart({ data, fundType }) {
   const isCouple = fundType === 'couple';
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-rose-100 bg-white p-5">
       <div className="mb-3">
         <h2 className="text-sm font-semibold text-slate-900">
           Dòng tiền Theo Tháng
         </h2>
         <p className="text-xs text-slate-500">
           {isCouple
-            ? 'Tổng đóng góp, chi tiêu chung và số dư tích lũy qua các tháng'
-            : 'So sánh thu nhập, chi tiêu và số dư tích lũy qua các tháng'}
+            ? 'Tổng đóng góp, chi tiêu chung và số dư tích lũy'
+            : 'So sánh thu nhập, chi tiêu và số dư tích lũy'}
         </p>
       </div>
 
@@ -42,14 +42,14 @@ export default function CashflowChart({ data, fundType }) {
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffe4e6" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748b' }} />
               <YAxis tickFormatter={formatShortM} tick={{ fontSize: 12, fill: '#64748b' }} />
               <Tooltip
                 formatter={(value, name) => [formatVND(value), name]}
                 contentStyle={{
                   borderRadius: '12px',
-                  borderColor: '#e2e8f0',
+                  borderColor: '#fecdd3',
                   fontSize: '12px',
                 }}
               />
@@ -57,7 +57,7 @@ export default function CashflowChart({ data, fundType }) {
               <Bar
                 dataKey="income"
                 name={isCouple ? 'Đóng góp' : 'Thu nhập'}
-                fill="#0d9488"
+                fill="#f472b6"
                 radius={[5, 5, 0, 0]}
                 barSize={24}
               />
@@ -72,7 +72,7 @@ export default function CashflowChart({ data, fundType }) {
                 type="monotone"
                 dataKey="savings"
                 name="Số dư ròng"
-                stroke="#334155"
+                stroke="#881337"
                 strokeWidth={2}
                 dot={{ r: 3.5 }}
               />

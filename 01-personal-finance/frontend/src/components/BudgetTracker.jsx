@@ -26,7 +26,7 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-2xl border border-rose-100 bg-white p-5">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
@@ -34,8 +34,8 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
           </h2>
           <p className="text-xs text-slate-500">
             {selectedMonth === 'all'
-              ? 'Mặc định ở mức 0 ₫ — nhấn nút sửa để cập nhật hạn mức tháng chính thức'
-              : `Theo dõi thực chi tháng ${selectedMonth} so với hạn mức đã đặt`}
+              ? 'Mặc định 0 ₫ — nhấn nút sửa để cập nhật hạn mức tháng'
+              : `Thực chi tháng ${selectedMonth} so với hạn mức đã đặt`}
           </p>
         </div>
       </div>
@@ -46,18 +46,18 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
           const pct = isUnset ? 0 : Math.min(item.utilization, 100);
           const barColor =
             item.status === 'over'
-              ? 'bg-rose-500'
+              ? 'bg-red-600'
               : item.status === 'warning'
-              ? 'bg-amber-500'
-              : 'bg-teal-600';
+              ? 'bg-rose-400'
+              : 'bg-pink-500';
           const badgeColor =
             item.status === 'over'
-              ? 'bg-rose-50 text-rose-700'
+              ? 'bg-red-50 text-red-700'
               : item.status === 'warning'
-              ? 'bg-amber-50 text-amber-700'
+              ? 'bg-rose-50 text-rose-700'
               : isUnset
-              ? 'bg-slate-100 text-slate-500'
-              : 'bg-teal-50 text-teal-700';
+              ? 'bg-rose-50/60 text-slate-400'
+              : 'bg-pink-50 text-pink-700';
 
           return (
             <div key={item.category} className="space-y-1.5">
@@ -77,20 +77,20 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
                       step="50000"
                       value={limitValue}
                       onChange={(e) => setLimitValue(e.target.value)}
-                      className="w-28 rounded-lg border border-slate-300 px-2 py-1 text-right text-xs focus:border-teal-600 focus:outline-none"
+                      className="w-28 rounded-lg border border-rose-200 px-2 py-1 text-right text-xs focus:border-rose-500 focus:outline-none"
                       placeholder="Hạn mức/tháng"
                     />
                     <button
                       onClick={() => handleSave(item.category)}
                       disabled={saving}
-                      className="rounded-lg bg-teal-700 p-1 text-white hover:bg-teal-800"
+                      className="rounded-lg bg-rose-600 p-1 text-white hover:bg-rose-700"
                       title="Lưu hạn mức"
                     >
                       <Check className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => setEditingCat(null)}
-                      className="rounded-lg bg-slate-100 p-1 text-slate-600 hover:bg-slate-200"
+                      className="rounded-lg bg-rose-50 p-1 text-slate-600 hover:bg-rose-100"
                       title="Hủy"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -107,7 +107,7 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
                     </span>
                     <button
                       onClick={() => startEdit(item)}
-                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
+                      className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                       title="Cập nhật hạn mức tháng"
                     >
                       <Pencil className="h-3 w-3" />
@@ -116,7 +116,7 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
                 )}
               </div>
 
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-rose-50">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                   style={{ width: `${pct}%` }}

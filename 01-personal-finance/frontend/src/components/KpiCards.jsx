@@ -20,7 +20,7 @@ export default function KpiCards({ summary, fundType }) {
       value: formatVND(summary.total_income),
       sub: `${summary.transaction_count} giao dịch trong kỳ`,
       icon: TrendingUp,
-      color: 'text-emerald-700 bg-emerald-50',
+      color: 'text-pink-600 bg-pink-50',
     },
     {
       label: isCouple ? 'Tổng Chi Quỹ Chung' : 'Tổng Chi Tiêu',
@@ -31,14 +31,14 @@ export default function KpiCards({ summary, fundType }) {
           : `Chi nhiều nhất: ${summary.top_category}`,
       trend: summary.mom_expense_change,
       icon: TrendingDown,
-      color: 'text-rose-700 bg-rose-50',
+      color: 'text-red-600 bg-red-50',
     },
     {
       label: isCouple ? 'Số Dư Quỹ Hiện Tại' : 'Số Dư & Tiết Kiệm',
       value: formatVND(summary.net_balance),
       sub: `Tỷ lệ tích lũy: ${summary.savings_rate}%`,
       icon: Wallet,
-      color: 'text-teal-700 bg-teal-50',
+      color: 'text-rose-600 bg-rose-50',
     },
     {
       label: 'Chi Trung Bình / Ngày',
@@ -50,8 +50,8 @@ export default function KpiCards({ summary, fundType }) {
       icon: CalendarDays,
       color:
         summary.anomaly_count > 0
-          ? 'text-amber-700 bg-amber-50'
-          : 'text-slate-600 bg-slate-100',
+          ? 'text-red-600 bg-red-50'
+          : 'text-rose-500 bg-rose-50',
     },
   ];
 
@@ -62,7 +62,7 @@ export default function KpiCards({ summary, fundType }) {
         return (
           <div
             key={card.label}
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300"
+            className="rounded-2xl border border-rose-100 bg-white p-4 transition hover:border-rose-200"
           >
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-slate-500">{card.label}</p>
@@ -77,7 +77,7 @@ export default function KpiCards({ summary, fundType }) {
               {card.trend !== null && card.trend !== undefined && (
                 <span
                   className={`inline-flex items-center font-semibold ${
-                    card.trend > 0 ? 'text-rose-600' : 'text-emerald-600'
+                    card.trend > 0 ? 'text-red-600' : 'text-pink-600'
                   }`}
                 >
                   {card.trend > 0 ? (

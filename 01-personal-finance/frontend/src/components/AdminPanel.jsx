@@ -84,20 +84,20 @@ export default function AdminPanel({ currentUser }) {
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-900 px-5 py-4 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-600 px-5 py-4 text-white">
         <div className="flex items-center gap-3">
-          <span className="rounded-xl bg-amber-500/20 p-2.5 text-amber-400">
+          <span className="rounded-xl bg-white/15 p-2.5 text-white">
             <Shield className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-base font-bold">Khu vực Quản trị Hệ thống (Admin)</h2>
-            <p className="text-xs text-slate-400">
-              Quản lý mô hình phân loại giao dịch tự động và phân quyền tài khoản người dùng
+            <h2 className="text-base font-bold">Khu vực Quản trị (Admin)</h2>
+            <p className="text-xs text-rose-100">
+              Quản lý mô hình phân loại giao dịch, tài khoản người dùng và tin nhắn liên hệ
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
-          Quyền: Quản trị viên
+        <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white">
+          Quản trị viên
         </span>
       </div>
 
@@ -186,7 +186,7 @@ export default function AdminPanel({ currentUser }) {
           <button
             onClick={handleRetrain}
             disabled={retraining}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${retraining ? 'animate-spin' : ''}`} />
             {retraining ? 'Đang huấn luyện...' : 'Huấn luyện lại mô hình (Retrain)'}
