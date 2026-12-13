@@ -40,14 +40,8 @@ export default function HomePage({ onOpenAuth, onOpenAbout }) {
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
-              onClick={() => onOpenAuth('login')}
-              className="rounded-2xl border border-stone-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-stone-50"
-            >
-              Đăng nhập
-            </button>
-            <button
               onClick={onOpenAbout}
-              className="px-2 py-2 text-sm font-medium text-slate-500 hover:text-emerald-700"
+              className="rounded-2xl border border-stone-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-stone-50"
             >
               Tìm hiểu thêm
             </button>
