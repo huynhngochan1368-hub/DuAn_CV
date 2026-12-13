@@ -6,7 +6,7 @@ class UserRegister(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
     email: str = Field(..., min_length=5, max_length=120)
     password: str = Field(..., min_length=6, max_length=100)
-    seed_demo_data: bool = True
+    seed_demo_data: bool = False
 
 
 class UserLogin(BaseModel):
@@ -18,6 +18,7 @@ class UserOut(BaseModel):
     id: int
     full_name: str
     email: str
+    role: str = "user"
     created_at: Optional[str] = None
 
 
@@ -27,11 +28,17 @@ class AuthResponse(BaseModel):
     user: UserOut
 
 
+class RoleUpdate(BaseModel):
+    role: str = Field(..., pattern="^(user|admin)$")
+
+
 class TransactionCreate(BaseModel):
     date: str = Field(..., description="YYYY-MM-DD")
     description: str = Field(..., min_length=1, max_length=200)
     amount: float = Field(..., gt=0)
     type: str = Field("expense", pattern="^(income|expense)$")
+    fund_type: str = Field("personal", pattern="^(personal|couple)$")
+    contributor: str = Field("Mình", max_length=50)
     category: Optional[str] = None
     payment_method: str = Field("Chuyển khoản", max_length=50)
 
@@ -42,6 +49,8 @@ class TransactionOut(BaseModel):
     description: str
     amount: float
     type: str
+    fund_type: str = "personal"
+    contributor: str = "Mình"
     category: str
     payment_method: str
     ml_confidence: Optional[float] = None
@@ -66,4 +75,5 @@ class PredictResponse(BaseModel):
 
 class BudgetUpdate(BaseModel):
     category: str
+    fund_type: str = Field("personal", pattern="^(personal|couple)$")
     monthly_limit: float = Field(..., ge=0)

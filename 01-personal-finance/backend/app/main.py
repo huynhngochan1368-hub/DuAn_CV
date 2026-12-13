@@ -22,6 +22,8 @@ from .database import (
     create_user,
     get_user_by_email,
     get_user_by_id,
+    list_all_users_with_stats,
+    update_user_role,
     fetch_user_transactions,
     fetch_all_transactions,
     reset_demo_data,
@@ -31,6 +33,7 @@ from .database import (
 from .ml_model import ExpenseCategorizer
 from .schemas import (
     AuthResponse,
+    RoleUpdate,
     UserLogin,
     UserOut,
     UserRegister,
@@ -42,9 +45,9 @@ from .schemas import (
 )
 
 app = FastAPI(
-    title="Personal Finance & Auto-Categorization API",
-    description="API quản lý tài chính cá nhân có xác thực tài khoản (JWT), phân tích dữ liệu chi tiêu và tự động phân loại bằng Machine Learning.",
-    version="1.1.0",
+    title="Sổ Quỹ — Personal & Couple Finance API",
+    description="API quản lý quỹ cá nhân và quỹ cặp đôi có phân quyền User/Admin, phân tích dữ liệu chi tiêu và mô hình tự động phân loại.",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -77,6 +80,15 @@ def get_current_user(token: str = Depends(extract_token)) -> Dict[str, Any]:
     return user
 
 
+def require_admin(current_user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chỉ quản trị viên (Admin) mới có quyền truy cập chức năng này.",
+        )
+    return current_user
+
+
 def _flag_anomalies(transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Flag expense transactions that exceed mean + 2*std within their category (z-score > 2)."""
     by_cat: Dict[str, List[float]] = defaultdict(list)
@@ -106,7 +118,7 @@ def _flag_anomalies(transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "service": "personal-finance-api"}
+    return {"status": "ok", "service": "soquy-finance-api"}
 
 
 # ---------------- Authentication Endpoints ----------------
@@ -126,6 +138,7 @@ def register(payload: UserRegister):
             email=email,
             password=payload.password,
             seed_demo=payload.seed_demo_data,
+            role="user",
         )
     except sqlite3.IntegrityError:
         raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
@@ -147,6 +160,7 @@ def login(payload: UserLogin):
         "id": user_record["id"],
         "full_name": user_record["full_name"],
         "email": user_record["email"],
+        "role": user_record["role"],
         "created_at": user_record["created_at"],
     }
     token = create_access_token(user_out["id"], user_out["email"])
@@ -158,7 +172,7 @@ def get_me(current_user: Dict[str, Any] = Depends(get_current_user)):
     return current_user
 
 
-# ---------------- Core Finance & ML Endpoints (Protected) ----------------
+# ---------------- User Finance Endpoints ----------------
 
 @app.get("/api/categories")
 def get_categories(current_user: Dict[str, Any] = Depends(get_current_user)):
@@ -170,16 +184,17 @@ def get_categories(current_user: Dict[str, Any] = Depends(get_current_user)):
 
 @app.get("/api/transactions", response_model=List[TransactionOut])
 def list_transactions(
+    fund_type: str = Query("personal", pattern="^(personal|couple)$"),
     month: Optional[str] = Query(None, description="Filter by YYYY-MM"),
     category: Optional[str] = Query(None),
     tx_type: Optional[str] = Query(None, alias="type"),
     search: Optional[str] = Query(None),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"]))
+    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"], fund_type))
     results = []
     for tx in all_tx:
-        if month and not tx["date"].startswith(month):
+        if month and month != "all" and not tx["date"].startswith(month):
             continue
         if category and category != "all" and tx["category"] != category:
             continue
@@ -208,12 +223,16 @@ def create_transaction(
         if pred["category"] == category:
             ml_confidence = pred["confidence"]
 
+    contributor = (payload.contributor or "Mình").strip() or "Mình"
+
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
         """
-        INSERT INTO transactions (user_id, date, description, amount, type, category, payment_method, ml_confidence)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO transactions (
+            user_id, date, description, amount, type, fund_type, contributor, category, payment_method, ml_confidence
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             current_user["id"],
@@ -221,6 +240,8 @@ def create_transaction(
             payload.description.strip(),
             payload.amount,
             payload.type,
+            payload.fund_type,
+            contributor,
             category,
             payload.payment_method,
             ml_confidence,
@@ -230,7 +251,7 @@ def create_transaction(
     conn.commit()
     conn.close()
 
-    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"]))
+    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"], payload.fund_type))
     for tx in all_tx:
         if tx["id"] == new_id:
             return tx
@@ -264,23 +285,13 @@ def predict_category(
     return categorizer.predict(payload.description, payload.type)
 
 
-@app.get("/api/ml/metrics")
-def get_ml_metrics(current_user: Dict[str, Any] = Depends(get_current_user)):
-    return categorizer.metrics
-
-
-@app.post("/api/ml/retrain")
-def retrain_ml_model(current_user: Dict[str, Any] = Depends(get_current_user)):
-    metrics = categorizer.train(fetch_user_transactions(current_user["id"]))
-    return {"status": "retrained", "metrics": metrics}
-
-
 @app.get("/api/analytics/summary")
 def get_analytics_summary(
+    fund_type: str = Query("personal", pattern="^(personal|couple)$"),
     month: Optional[str] = Query(None, description="YYYY-MM or empty for all"),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"]))
+    all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"], fund_type))
     months = sorted(list({tx["date"][:7] for tx in all_tx}))
 
     filtered = [tx for tx in all_tx if (not month or month == "all" or tx["date"].startswith(month))]
@@ -292,7 +303,7 @@ def get_analytics_summary(
 
     dates = sorted({tx["date"] for tx in filtered if tx["type"] == "expense"})
     active_days = max(len(dates), 1)
-    avg_daily_expense = round(total_expense / active_days, 0)
+    avg_daily_expense = round(total_expense / active_days, 0) if total_expense > 0 else 0.0
 
     cat_totals: Dict[str, float] = defaultdict(float)
     for tx in filtered:
@@ -315,9 +326,29 @@ def get_analytics_summary(
             if prev_expense > 0:
                 mom_change = round(((total_expense - prev_expense) / prev_expense) * 100, 1)
 
+    # Contributor breakdown (useful for Couple Fund)
+    contrib_income: Dict[str, float] = defaultdict(float)
+    contrib_expense: Dict[str, float] = defaultdict(float)
+    for tx in filtered:
+        who = tx.get("contributor") or "Mình"
+        if tx["type"] == "income":
+            contrib_income[who] += tx["amount"]
+        else:
+            contrib_expense[who] += tx["amount"]
+
+    contributors = [
+        {
+            "name": name,
+            "contributed": contrib_income.get(name, 0.0),
+            "spent": contrib_expense.get(name, 0.0),
+        }
+        for name in sorted(set(list(contrib_income.keys()) + list(contrib_expense.keys())))
+    ]
+
     anomalies = [tx for tx in filtered if tx["is_anomaly"]]
 
     return {
+        "fund_type": fund_type,
         "available_months": months,
         "selected_month": month or "all",
         "total_income": total_income,
@@ -331,12 +362,16 @@ def get_analytics_summary(
         "mom_expense_change": mom_change,
         "anomaly_count": len(anomalies),
         "anomalies": anomalies,
+        "contributors": contributors,
     }
 
 
 @app.get("/api/analytics/monthly")
-def get_monthly_cashflow(current_user: Dict[str, Any] = Depends(get_current_user)):
-    all_tx = fetch_user_transactions(current_user["id"])
+def get_monthly_cashflow(
+    fund_type: str = Query("personal", pattern="^(personal|couple)$"),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    all_tx = fetch_user_transactions(current_user["id"], fund_type)
     monthly: Dict[str, Dict[str, float]] = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
     for tx in all_tx:
         m = tx["date"][:7]
@@ -360,10 +395,11 @@ def get_monthly_cashflow(current_user: Dict[str, Any] = Depends(get_current_user
 
 @app.get("/api/analytics/categories")
 def get_category_breakdown(
+    fund_type: str = Query("personal", pattern="^(personal|couple)$"),
     month: Optional[str] = Query(None),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    all_tx = fetch_user_transactions(current_user["id"])
+    all_tx = fetch_user_transactions(current_user["id"], fund_type)
     filtered = [
         tx
         for tx in all_tx
@@ -372,11 +408,11 @@ def get_category_breakdown(
 
     conn = get_connection()
     budget_rows = conn.execute(
-        "SELECT category, monthly_limit FROM budgets WHERE user_id = ?",
-        (current_user["id"],),
+        "SELECT category, monthly_limit FROM budgets WHERE user_id = ? AND fund_type = ?",
+        (current_user["id"], fund_type),
     ).fetchall()
     conn.close()
-    budgets = {r["category"]: r["monthly_limit"] for r in budget_rows}
+    budgets = {r["category"]: float(r["monthly_limit"]) for r in budget_rows}
 
     month_count = len({tx["date"][:7] for tx in all_tx}) if (not month or month == "all") else 1
     month_count = max(month_count, 1)
@@ -391,9 +427,17 @@ def get_category_breakdown(
     breakdown = []
     for cat in EXPENSE_CATEGORIES:
         spent = totals.get(cat, 0.0)
-        limit = budgets.get(cat, 0.0) * month_count
+        monthly_limit = budgets.get(cat, 0.0)
+        limit = monthly_limit * month_count
         pct_of_total = round((spent / grand_total) * 100, 1) if grand_total > 0 else 0.0
-        utilization = round((spent / limit) * 100, 1) if limit > 0 else 0.0
+
+        if monthly_limit <= 0:
+            utilization = 0.0
+            budget_status = "unset"
+        else:
+            utilization = round((spent / limit) * 100, 1)
+            budget_status = "over" if utilization > 100 else ("warning" if utilization >= 80 else "ok")
+
         breakdown.append(
             {
                 "category": cat,
@@ -401,9 +445,9 @@ def get_category_breakdown(
                 "count": counts.get(cat, 0),
                 "percentage": pct_of_total,
                 "budget_limit": limit,
-                "monthly_limit": budgets.get(cat, 0.0),
+                "monthly_limit": monthly_limit,
                 "utilization": utilization,
-                "status": "over" if utilization > 100 else ("warning" if utilization >= 80 else "ok"),
+                "status": budget_status,
             }
         )
 
@@ -419,18 +463,24 @@ def update_budget(
     conn = get_connection()
     conn.execute(
         """
-        INSERT INTO budgets (user_id, category, monthly_limit) VALUES (?, ?, ?)
-        ON CONFLICT(user_id, category) DO UPDATE SET monthly_limit = excluded.monthly_limit
+        INSERT INTO budgets (user_id, fund_type, category, monthly_limit) VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, fund_type, category) DO UPDATE SET monthly_limit = excluded.monthly_limit
         """,
-        (current_user["id"], payload.category, payload.monthly_limit),
+        (current_user["id"], payload.fund_type, payload.category, payload.monthly_limit),
     )
     conn.commit()
     conn.close()
-    return {"updated": True, "category": payload.category, "monthly_limit": payload.monthly_limit}
+    return {
+        "updated": True,
+        "fund_type": payload.fund_type,
+        "category": payload.category,
+        "monthly_limit": payload.monthly_limit,
+    }
 
 
 @app.post("/api/transactions/import-csv")
 async def import_csv(
+    fund_type: str = Query("personal", pattern="^(personal|couple)$"),
     file: UploadFile = File(...),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
@@ -448,7 +498,7 @@ async def import_csv(
     if not required.issubset(set(df.columns)):
         raise HTTPException(
             status_code=400,
-            detail="CSV cần có ít nhất các cột: date, description, amount (tùy chọn: type, category, payment_method)",
+            detail="CSV cần có ít nhất các cột: date, description, amount (tùy chọn: type, category, payment_method, contributor)",
         )
 
     inserted = 0
@@ -476,6 +526,10 @@ async def import_csv(
         if not payment_method or payment_method.lower() == "nan":
             payment_method = "Chuyển khoản"
 
+        contributor = str(row.get("contributor", "Mình" if fund_type == "personal" else "Quỹ chung")).strip()
+        if not contributor or contributor.lower() == "nan":
+            contributor = "Mình" if fund_type == "personal" else "Quỹ chung"
+
         raw_cat = str(row.get("category", "")).strip()
         ml_conf = None
         if not raw_cat or raw_cat.lower() == "nan":
@@ -488,10 +542,23 @@ async def import_csv(
 
         cur.execute(
             """
-            INSERT INTO transactions (user_id, date, description, amount, type, category, payment_method, ml_confidence)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO transactions (
+                user_id, date, description, amount, type, fund_type, contributor, category, payment_method, ml_confidence
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (current_user["id"], tx_date, desc, amount, tx_type, category, payment_method, ml_conf),
+            (
+                current_user["id"],
+                tx_date,
+                desc,
+                amount,
+                tx_type,
+                fund_type,
+                contributor,
+                category,
+                payment_method,
+                ml_conf,
+            ),
         )
         inserted += 1
 
@@ -505,28 +572,30 @@ async def import_csv(
 
 @app.get("/api/transactions/export-csv")
 def export_csv(
+    fund_type: str = Query("personal", pattern="^(personal|couple)$"),
     month: Optional[str] = Query(None),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    all_tx = fetch_user_transactions(current_user["id"])
+    all_tx = fetch_user_transactions(current_user["id"], fund_type)
     filtered = [tx for tx in all_tx if (not month or month == "all" or tx["date"].startswith(month))]
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["date", "description", "amount", "type", "category", "payment_method", "ml_confidence"])
+    writer.writerow(["date", "description", "amount", "type", "fund_type", "contributor", "category", "payment_method"])
     for tx in filtered:
         writer.writerow([
             tx["date"],
             tx["description"],
             tx["amount"],
             tx["type"],
+            tx["fund_type"],
+            tx["contributor"],
             tx["category"],
             tx["payment_method"],
-            tx["ml_confidence"] if tx["ml_confidence"] is not None else "",
         ])
 
     output.seek(0)
-    filename = f"transactions_{month or 'all'}.csv"
+    filename = f"soquy_{fund_type}_{month or 'all'}.csv"
     return StreamingResponse(
         iter([output.getvalue().encode("utf-8-sig")]),
         media_type="text/csv",
@@ -537,5 +606,51 @@ def export_csv(
 @app.post("/api/demo/reset")
 def reset_demo(current_user: Dict[str, Any] = Depends(get_current_user)):
     count = reset_demo_data(current_user["id"])
-    metrics = categorizer.train(fetch_user_transactions(current_user["id"]))
-    return {"reset": True, "transactions_seeded": count, "metrics": metrics}
+    return {"reset": True, "transactions_seeded": count}
+
+
+# ---------------- Admin Endpoints (RBAC Protected) ----------------
+
+@app.get("/api/admin/overview")
+def admin_overview(admin_user: Dict[str, Any] = Depends(require_admin)):
+    users = list_all_users_with_stats()
+    all_tx = fetch_all_transactions()
+    personal_count = sum(1 for tx in all_tx if tx["fund_type"] == "personal")
+    couple_count = sum(1 for tx in all_tx if tx["fund_type"] == "couple")
+    return {
+        "total_users": len(users),
+        "admin_count": sum(1 for u in users if u["role"] == "admin"),
+        "total_transactions": len(all_tx),
+        "personal_transactions": personal_count,
+        "couple_transactions": couple_count,
+        "users": users,
+        "ml_metrics": categorizer.metrics,
+    }
+
+
+@app.get("/api/admin/ml/metrics")
+def admin_ml_metrics(admin_user: Dict[str, Any] = Depends(require_admin)):
+    return categorizer.metrics
+
+
+@app.post("/api/admin/ml/retrain")
+def admin_retrain_ml(admin_user: Dict[str, Any] = Depends(require_admin)):
+    metrics = categorizer.train(fetch_all_transactions())
+    return {"status": "retrained", "metrics": metrics}
+
+
+@app.patch("/api/admin/users/{user_id}/role", response_model=UserOut)
+def admin_update_user_role(
+    user_id: int,
+    payload: RoleUpdate,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+):
+    if user_id == admin_user["id"] and payload.role != "admin":
+        raise HTTPException(
+            status_code=400,
+            detail="Không thể tự hạ quyền Admin của chính mình.",
+        )
+    updated = update_user_role(user_id, payload.role)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+    return updated

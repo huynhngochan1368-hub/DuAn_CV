@@ -1,5 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_URL || '';
-const TOKEN_KEY = 'finpulse_access_token';
+const TOKEN_KEY = 'soquy_access_token';
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY) || '';
@@ -58,20 +58,26 @@ export const api = {
     }),
   getMe: () => request('/api/auth/me'),
 
-  // Finance & ML
+  // User Finance
   getCategories: () => request('/api/categories'),
-  getSummary: (month) =>
-    request(`/api/analytics/summary${month && month !== 'all' ? `?month=${encodeURIComponent(month)}` : ''}`),
-  getMonthlyCashflow: () => request('/api/analytics/monthly'),
-  getCategoryBreakdown: (month) =>
-    request(`/api/analytics/categories${month && month !== 'all' ? `?month=${encodeURIComponent(month)}` : ''}`),
+  getSummary: (fundType, month) => {
+    const qs = new URLSearchParams({ fund_type: fundType });
+    if (month && month !== 'all') qs.set('month', month);
+    return request(`/api/analytics/summary?${qs.toString()}`);
+  },
+  getMonthlyCashflow: (fundType) =>
+    request(`/api/analytics/monthly?fund_type=${encodeURIComponent(fundType)}`),
+  getCategoryBreakdown: (fundType, month) => {
+    const qs = new URLSearchParams({ fund_type: fundType });
+    if (month && month !== 'all') qs.set('month', month);
+    return request(`/api/analytics/categories?${qs.toString()}`);
+  },
   getTransactions: (params = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
       if (v && v !== 'all') qs.set(k, v);
     });
-    const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return request(`/api/transactions${suffix}`);
+    return request(`/api/transactions?${qs.toString()}`);
   },
   createTransaction: (payload) =>
     request('/api/transactions', {
@@ -87,31 +93,38 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ description, type }),
     }),
-  getMlMetrics: () => request('/api/ml/metrics'),
-  retrainMl: () => request('/api/ml/retrain', { method: 'POST' }),
-  updateBudget: (category, monthly_limit) =>
+  updateBudget: (fund_type, category, monthly_limit) =>
     request('/api/budgets', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category, monthly_limit }),
+      body: JSON.stringify({ fund_type, category, monthly_limit }),
     }),
-  importCsv: async (file) => {
+  importCsv: async (fundType, file) => {
     const formData = new FormData();
     formData.append('file', file);
-    return request('/api/transactions/import-csv', {
+    return request(`/api/transactions/import-csv?fund_type=${encodeURIComponent(fundType)}`, {
       method: 'POST',
       body: formData,
     });
   },
-  exportCsvUrl: (month) => {
-    const qs = new URLSearchParams();
+  exportCsvUrl: (fundType, month) => {
+    const qs = new URLSearchParams({ fund_type: fundType });
     if (month && month !== 'all') qs.set('month', month);
     const token = getToken();
     if (token) qs.set('token', token);
-    const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return `${API_BASE}/api/transactions/export-csv${suffix}`;
+    return `${API_BASE}/api/transactions/export-csv?${qs.toString()}`;
   },
   resetDemo: () => request('/api/demo/reset', { method: 'POST' }),
+
+  // Admin Only
+  getAdminOverview: () => request('/api/admin/overview'),
+  retrainAdminMl: () => request('/api/admin/ml/retrain', { method: 'POST' }),
+  updateUserRole: (userId, role) =>
+    request(`/api/admin/users/${userId}/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    }),
 };
 
 export function formatVND(amount) {

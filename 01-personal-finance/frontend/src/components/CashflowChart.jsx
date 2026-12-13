@@ -18,60 +18,68 @@ function formatShortM(v) {
   return v;
 }
 
-export default function CashflowChart({ data }) {
+export default function CashflowChart({ data, fundType }) {
+  const isCouple = fundType === 'couple';
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Xu hướng Dòng tiền Theo Tháng
-          </h2>
-          <p className="text-xs text-slate-500">
-            So sánh Thu nhập, Chi tiêu và Tiết kiệm ròng qua các tháng
-          </p>
-        </div>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="mb-3">
+        <h2 className="text-sm font-semibold text-slate-900">
+          Dòng tiền Theo Tháng
+        </h2>
+        <p className="text-xs text-slate-500">
+          {isCouple
+            ? 'Tổng đóng góp, chi tiêu chung và số dư tích lũy qua các tháng'
+            : 'So sánh thu nhập, chi tiêu và số dư tích lũy qua các tháng'}
+        </p>
       </div>
 
-      <div className="h-72 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748b' }} />
-            <YAxis tickFormatter={formatShortM} tick={{ fontSize: 12, fill: '#64748b' }} />
-            <Tooltip
-              formatter={(value, name) => [formatVND(value), name]}
-              contentStyle={{
-                borderRadius: '12px',
-                borderColor: '#e2e8f0',
-                fontSize: '12px',
-              }}
-            />
-            <Legend wrapperStyle={{ fontSize: '12px' }} />
-            <Bar
-              dataKey="income"
-              name="Thu nhập"
-              fill="#10b981"
-              radius={[6, 6, 0, 0]}
-              barSize={26}
-            />
-            <Bar
-              dataKey="expense"
-              name="Chi tiêu"
-              fill="#f43f5e"
-              radius={[6, 6, 0, 0]}
-              barSize={26}
-            />
-            <Line
-              type="monotone"
-              dataKey="savings"
-              name="Tiết kiệm ròng"
-              stroke="#4f46e5"
-              strokeWidth={2.5}
-              dot={{ r: 4 }}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
+      {!data || data.length === 0 ? (
+        <div className="flex h-64 items-center justify-center text-xs text-slate-400">
+          Chưa có giao dịch để hiển thị biểu đồ.
+        </div>
+      ) : (
+        <div className="h-64 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748b' }} />
+              <YAxis tickFormatter={formatShortM} tick={{ fontSize: 12, fill: '#64748b' }} />
+              <Tooltip
+                formatter={(value, name) => [formatVND(value), name]}
+                contentStyle={{
+                  borderRadius: '12px',
+                  borderColor: '#e2e8f0',
+                  fontSize: '12px',
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Bar
+                dataKey="income"
+                name={isCouple ? 'Đóng góp' : 'Thu nhập'}
+                fill="#0d9488"
+                radius={[5, 5, 0, 0]}
+                barSize={24}
+              />
+              <Bar
+                dataKey="expense"
+                name="Chi tiêu"
+                fill="#e11d48"
+                radius={[5, 5, 0, 0]}
+                barSize={24}
+              />
+              <Line
+                type="monotone"
+                dataKey="savings"
+                name="Số dư ròng"
+                stroke="#334155"
+                strokeWidth={2}
+                dot={{ r: 3.5 }}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </div>
   );
 }

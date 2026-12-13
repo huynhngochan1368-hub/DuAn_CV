@@ -16,19 +16,15 @@ Các dự án được xây dựng theo lộ trình từ cơ bản đến nâng 
 
 ---
 
-## Dự án 01: Personal Finance & Expense Tracker
+## Dự án 01: Sổ Quỹ — Personal & Couple Finance Tracker
 
-Ứng dụng web quản lý tài chính cá nhân thông minh tích hợp mô hình Machine Learning tự động phân loại giao dịch từ mô tả tiếng Việt/Anh (ví dụ: `"Phở bò tái nạm"` → **Ăn uống**, `"GrabBike đi học"` → **Di chuyển**, `"Đóng tiền trọ tháng 12"` → **Nhà ở & Tiện ích**).
+Ứng dụng web **Sổ Quỹ** quản lý tài chính cá nhân & cặp đôi, phân quyền rõ ràng giữa **User** và **Admin**, tích hợp mô hình Machine Learning tự động phân loại giao dịch (do Admin quản trị).
 
 ### Tính năng nổi bật
-- **Auto-Categorization (ML / NLP):** Sử dụng `TF-IDF Vectorizer` (character + word n-grams) kết hợp `Logistic Regression` để dự đoán danh mục chi tiêu kèm **độ tin cậy (Confidence Score)** ngay khi người dùng nhập mô tả.
-- **Interactive Analytics Dashboard:**
-  - KPI Cards: Tổng thu nhập, Tổng chi tiêu, Số dư ròng, Tỷ lệ tiết kiệm (Savings Rate), và Chi tiêu trung bình/ngày.
-  - Biểu đồ xu hướng Thu – Chi theo tháng (Monthly Cashflow).
-  - Biểu đồ cơ cấu chi tiêu theo danh mục (Category Breakdown Donut Chart).
-  - Biểu đồ ngân sách vs thực chi (Budget Utilization & Overspending Alerts).
-- **Quản lý Giao dịch & ETL CSV:** Thêm/xóa giao dịch, lọc theo loại/danh mục/tìm kiếm, **Import CSV** (tự động phân loại hàng loạt bằng ML) và **Export CSV** báo cáo.
-- **Tự học từ người dùng (Online Retrain):** Khi người dùng sửa danh mục hoặc thêm giao dịch mới, có thể nhấn nút retrain để cập nhật mô hình ML.
+- **Quỹ Cá Nhân & Quỹ Cặp Đôi:** Tách biệt dòng tiền, hạn mức và tổng hợp đóng góp giữa các thành viên trong Quỹ Cặp Đôi.
+- **Hạn mức khởi tạo `0 ₫`:** Chủ động đặt hạn mức chính thức cho từng hạng mục chi tiêu.
+- **Phân quyền User & Admin (JWT + RBAC):** User dùng giao diện gọn gàng để quản lý tài chính; Admin có trang Quản trị riêng để xem thống kê hệ thống, phân quyền tài khoản và theo dõi/Retrain mô hình NLP (`TF-IDF` + `Logistic Regression`).
+- **Interactive Analytics & CSV ETL:** Biểu đồ dòng tiền theo tháng, cơ cấu chi tiêu, phát hiện khoản chi cao bất thường (Z-Score `> 2σ`), Import/Export CSV.
 
 ### Tech Stack
 - **Backend & ML:** Python, FastAPI, SQLite, scikit-learn, Pandas

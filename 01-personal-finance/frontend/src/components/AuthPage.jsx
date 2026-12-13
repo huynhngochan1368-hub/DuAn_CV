@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  BarChart3,
+  Wallet,
   Mail,
   Lock,
   User,
   Eye,
   EyeOff,
-  Sparkles,
+  Users,
   ShieldCheck,
   PieChart,
   ArrowRight,
@@ -14,12 +14,12 @@ import {
 import { api, setToken } from '../api';
 
 export default function AuthPage({ onAuthSuccess }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [seedDemo, setSeedDemo] = useState(true);
+  const [seedDemo, setSeedDemo] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -30,10 +30,10 @@ export default function AuthPage({ onAuthSuccess }) {
     setError('');
   };
 
-  const fillDemoAccount = () => {
+  const fillAccount = (targetEmail, targetPassword) => {
     setMode('login');
-    setEmail('demo@finpulse.vn');
-    setPassword('123456');
+    setEmail(targetEmail);
+    setPassword(targetPassword);
     setError('');
   };
 
@@ -77,83 +77,81 @@ export default function AuthPage({ onAuthSuccess }) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 p-4">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl lg:grid-cols-12">
-        {/* Left Feature Showcase */}
-        <div className="flex flex-col justify-between bg-indigo-600 p-8 text-white lg:col-span-5">
+    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg lg:grid-cols-12">
+        {/* Left Info Panel */}
+        <div className="flex flex-col justify-between bg-slate-900 p-8 text-white lg:col-span-5">
           <div>
             <div className="inline-flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-xs">
-                <BarChart3 className="h-5 w-5 text-white" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white">
+                <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-lg font-bold tracking-tight">FinPulse AI</h1>
-                <p className="text-[11px] text-indigo-200">
-                  Personal Finance Analytics
+                <h1 className="text-lg font-bold tracking-tight">Sổ Quỹ</h1>
+                <p className="text-[11px] text-slate-400">
+                  Tài chính cá nhân &amp; cặp đôi
                 </p>
               </div>
             </div>
 
-            <h2 className="mt-8 text-2xl font-bold leading-snug">
-              Quản lý chi tiêu thông minh với Machine Learning
+            <h2 className="mt-8 text-2xl font-semibold leading-snug">
+              Ghi chép gọn gàng, kiểm soát chi tiêu mỗi ngày
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-indigo-100">
-              Theo dõi dòng tiền cá nhân, tự động phân loại giao dịch tiếng Việt/Anh
-              và phát hiện khoản chi bất thường theo thời gian thực.
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              Tách biệt rõ ràng giữa Quỹ cá nhân và Quỹ cặp đôi, chủ động đặt hạn mức
+              ngân sách cho từng hạng mục và theo dõi biểu đồ thu chi theo tháng.
             </p>
 
             <div className="mt-8 space-y-4 text-sm">
               <div className="flex items-start gap-3">
-                <span className="rounded-lg bg-white/15 p-2">
-                  <Sparkles className="h-4 w-4" />
+                <span className="rounded-lg bg-slate-800 p-2 text-teal-400">
+                  <Users className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="font-semibold">Tự động phân loại bằng NLP</p>
-                  <p className="text-xs text-indigo-200">
-                    TF-IDF + Logistic Regression gợi ý danh mục kèm độ tin cậy
+                  <p className="font-medium">Quỹ Cá Nhân &amp; Quỹ Cặp Đôi</p>
+                  <p className="text-xs text-slate-400">
+                    Theo dõi riêng từng quỹ và phần đóng góp của mỗi người
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <span className="rounded-lg bg-white/15 p-2">
+                <span className="rounded-lg bg-slate-800 p-2 text-teal-400">
                   <PieChart className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="font-semibold">Dashboard &amp; Z-Score Anomaly</p>
-                  <p className="text-xs text-indigo-200">
-                    Trực quan hóa ngân sách và cảnh báo khoản chi vượt ngưỡng 2σ
+                  <p className="font-medium">Hạn mức linh hoạt từ 0 ₫</p>
+                  <p className="text-xs text-slate-400">
+                    Chủ động cập nhật định mức chi tiêu thực tế cho từng nhóm
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <span className="rounded-lg bg-white/15 p-2">
+                <span className="rounded-lg bg-slate-800 p-2 text-teal-400">
                   <ShieldCheck className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="font-semibold">Dữ liệu riêng biệt từng tài khoản</p>
-                  <p className="text-xs text-indigo-200">
-                    Xác thực JWT an toàn, mật khẩu mã hóa PBKDF2-SHA256
+                  <p className="font-medium">Phân quyền User &amp; Admin</p>
+                  <p className="text-xs text-slate-400">
+                    Dữ liệu cá nhân bảo mật, mô hình phân loại do Admin quản trị
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          <p className="mt-8 text-xs text-indigo-200">
-            Data Analytics Portfolio · Project 01
-          </p>
+          <p className="mt-8 text-xs text-slate-500">Sổ Quỹ · Phiên bản 2.0</p>
         </div>
 
-        {/* Right Auth Form */}
+        {/* Right Form Panel */}
         <div className="p-8 lg:col-span-7">
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => switchMode('login')}
               className={`rounded-lg py-2 text-sm font-semibold transition ${
                 mode === 'login'
-                  ? 'bg-white text-indigo-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               Đăng nhập
@@ -163,22 +161,22 @@ export default function AuthPage({ onAuthSuccess }) {
               onClick={() => switchMode('register')}
               className={`rounded-lg py-2 text-sm font-semibold transition ${
                 mode === 'register'
-                  ? 'bg-white text-indigo-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              Đăng ký tài khoản
+              Đăng ký
             </button>
           </div>
 
           <div className="mt-6">
             <h3 className="text-xl font-bold text-slate-900">
-              {mode === 'login' ? 'Chào mừng trở lại!' : 'Tạo tài khoản mới'}
+              {mode === 'login' ? 'Đăng nhập vào Sổ Quỹ' : 'Tạo tài khoản mới'}
             </h3>
             <p className="mt-1 text-xs text-slate-500">
               {mode === 'login'
-                ? 'Đăng nhập để xem dashboard tài chính cá nhân của bạn.'
-                : 'Đăng ký miễn phí để bắt đầu theo dõi và phân tích chi tiêu.'}
+                ? 'Nhập email và mật khẩu để tiếp tục.'
+                : 'Tài khoản mới bắt đầu sạch sẽ ở mức 0 ₫ cho mọi hạng mục.'}
             </p>
           </div>
 
@@ -196,7 +194,7 @@ export default function AuthPage({ onAuthSuccess }) {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Nguyễn Văn A"
-                    className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
                   />
                 </div>
               </div>
@@ -214,7 +212,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ban@example.com"
-                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
                 />
               </div>
             </div>
@@ -231,7 +229,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Ít nhất 6 ký tự"
-                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-10 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-10 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
                 />
                 <button
                   type="button"
@@ -239,11 +237,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   className="absolute right-2.5 top-2 rounded-lg p-1 text-slate-400 hover:text-slate-600"
                   title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
@@ -262,21 +256,19 @@ export default function AuthPage({ onAuthSuccess }) {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Nhập lại mật khẩu"
-                      className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                      className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
                     />
                   </div>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
                   <input
                     type="checkbox"
                     checked={seedDemo}
                     onChange={(e) => setSeedDemo(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                   />
-                  <span>
-                    Tạo sẵn dữ liệu mẫu (4 tháng) để trải nghiệm biểu đồ ngay
-                  </span>
+                  <span>Thêm sẵn dữ liệu mẫu (Quỹ cá nhân &amp; Quỹ cặp đôi)</span>
                 </label>
               </>
             )}
@@ -290,7 +282,7 @@ export default function AuthPage({ onAuthSuccess }) {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
             >
               {loading
                 ? 'Đang xử lý...'
@@ -302,22 +294,31 @@ export default function AuthPage({ onAuthSuccess }) {
           </form>
 
           {mode === 'login' && (
-            <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-indigo-900">
-                    Tài khoản Demo có sẵn dữ liệu:
-                  </p>
-                  <p className="mt-0.5 text-indigo-700">
-                    Email: <code>demo@finpulse.vn</code> · Mật khẩu: <code>123456</code>
-                  </p>
-                </div>
+            <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <p className="font-semibold text-slate-800">Tài khoản User mẫu</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  demo@soquy.vn / 123456
+                </p>
                 <button
                   type="button"
-                  onClick={fillDemoAccount}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white transition hover:bg-indigo-700"
+                  onClick={() => fillAccount('demo@soquy.vn', '123456')}
+                  className="mt-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  Điền nhanh
+                  Điền nhanh User
+                </button>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
+                <p className="font-semibold text-amber-900">Tài khoản Admin</p>
+                <p className="mt-0.5 text-[11px] text-amber-700">
+                  admin@soquy.vn / admin123
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fillAccount('admin@soquy.vn', 'admin123')}
+                  className="mt-2 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+                >
+                  Điền nhanh Admin
                 </button>
               </div>
             </div>

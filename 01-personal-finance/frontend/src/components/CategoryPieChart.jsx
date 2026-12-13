@@ -9,23 +9,23 @@ import {
 import { formatVND } from '../api';
 
 const COLORS = [
-  '#4f46e5',
-  '#10b981',
-  '#f59e0b',
-  '#f43f5e',
-  '#06b6d4',
-  '#8b5cf6',
-  '#ec4899',
+  '#0f766e',
+  '#2563eb',
+  '#d97706',
+  '#e11d48',
+  '#0891b2',
+  '#475569',
+  '#059669',
 ];
 
 export default function CategoryPieChart({ data }) {
   const nonZero = (data || []).filter((item) => item.amount > 0);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="mb-3">
-        <h2 className="text-base font-semibold text-slate-900">
-          Cơ cấu Chi tiêu Theo Danh mục
+        <h2 className="text-sm font-semibold text-slate-900">
+          Cơ cấu Chi tiêu Theo Hạng mục
         </h2>
         <p className="text-xs text-slate-500">
           Tỷ trọng chi tiêu phân bổ theo từng nhóm
@@ -33,8 +33,8 @@ export default function CategoryPieChart({ data }) {
       </div>
 
       {nonZero.length === 0 ? (
-        <div className="flex h-64 items-center justify-center text-sm text-slate-400">
-          Chưa có dữ liệu chi tiêu trong kỳ này
+        <div className="flex h-64 items-center justify-center text-xs text-slate-400">
+          Chưa có dữ liệu chi tiêu trong kỳ này.
         </div>
       ) : (
         <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
@@ -47,9 +47,9 @@ export default function CategoryPieChart({ data }) {
                   nameKey="category"
                   cx="50%"
                   cy="50%"
-                  innerRadius={52}
-                  outerRadius={82}
-                  paddingAngle={3}
+                  innerRadius={50}
+                  outerRadius={78}
+                  paddingAngle={2.5}
                 >
                   {nonZero.map((entry, idx) => (
                     <Cell key={entry.category} fill={COLORS[idx % COLORS.length]} />
@@ -67,7 +67,7 @@ export default function CategoryPieChart({ data }) {
             </ResponsiveContainer>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {nonZero.map((item, idx) => (
               <div key={item.category} className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2 min-w-0">
