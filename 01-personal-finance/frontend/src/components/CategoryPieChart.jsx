@@ -8,15 +8,33 @@ import {
 } from 'recharts';
 import { formatVND } from '../api';
 
-const COLORS = [
+const CATEGORY_COLORS = {
+  'Ăn uống': '#e11d48',
+  'Du lịch': '#0ea5e9',
+  'Nhà ở & Tiện ích': '#f59e0b',
+  'Di chuyển': '#10b981',
+  'Mua sắm': '#ec4899',
+  'Học tập & Công việc': '#6366f1',
+  'Giải trí & Hẹn hò': '#a855f7',
+  'Sức khỏe': '#14b8a6',
+  'Hóa đơn & Khác': '#64748b',
+};
+
+const FALLBACK_COLORS = [
   '#e11d48',
-  '#f43f5e',
+  '#0ea5e9',
+  '#f59e0b',
+  '#10b981',
   '#ec4899',
-  '#fb7185',
-  '#be123c',
-  '#f472b6',
-  '#fda4af',
+  '#6366f1',
+  '#a855f7',
+  '#14b8a6',
+  '#64748b',
 ];
+
+function getCategoryColor(category, idx) {
+  return CATEGORY_COLORS[category] || FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+}
 
 export default function CategoryPieChart({ data }) {
   const nonZero = (data || []).filter((item) => item.amount > 0);
@@ -52,7 +70,7 @@ export default function CategoryPieChart({ data }) {
                   paddingAngle={2.5}
                 >
                   {nonZero.map((entry, idx) => (
-                    <Cell key={entry.category} fill={COLORS[idx % COLORS.length]} />
+                    <Cell key={entry.category} fill={getCategoryColor(entry.category, idx)} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -73,7 +91,7 @@ export default function CategoryPieChart({ data }) {
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: COLORS[idx % COLORS.length] }}
+                    style={{ backgroundColor: getCategoryColor(item.category, idx) }}
                   />
                   <span className="truncate font-medium text-slate-700">
                     {item.category}
