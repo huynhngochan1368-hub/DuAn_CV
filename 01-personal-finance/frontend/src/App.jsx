@@ -489,104 +489,36 @@ export default function App() {
               </div>
             )}
 
-            {/* 2 Separated Fund Cards: Phần 1 Quỹ Cá Nhân | Phần 2 Quỹ Cặp Đôi */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => handleSwitchFund('personal')}
-                className={`flex items-center justify-between rounded-3xl border p-5 text-left transition ${
-                  fundType === 'personal'
-                    ? 'border-rose-500 bg-rose-600 text-white shadow-sm'
-                    : 'border-rose-100 bg-white text-slate-900 hover:border-rose-300'
-                }`}
-              >
+            {/* Dedicated Single-Fund Header Banner */}
+            {fundType === 'personal' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-500 bg-rose-600 px-6 py-5 text-white shadow-sm">
                 <div className="flex items-center gap-3.5">
-                  <span
-                    className={`rounded-2xl p-3 ${
-                      fundType === 'personal'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-rose-50 text-rose-600'
-                    }`}
-                  >
+                  <span className="rounded-2xl bg-white/20 p-3 text-white">
                     <User className="h-5 w-5" />
                   </span>
                   <div>
-                    <p
-                      className={`text-[11px] font-semibold uppercase tracking-wide ${
-                        fundType === 'personal' ? 'text-rose-100' : 'text-rose-500'
-                      }`}
-                    >
-                      Phần 1
-                    </p>
-                    <h2 className="text-base font-bold">Quỹ Cá Nhân</h2>
-                    <p
-                      className={`text-xs ${
-                        fundType === 'personal' ? 'text-rose-100' : 'text-slate-500'
-                      }`}
-                    >
-                      Chi tiêu riêng theo ngày, tuần, tháng, năm
+                    <h2 className="text-lg font-bold">Quỹ Cá Nhân</h2>
+                    <p className="text-xs text-rose-100">
+                      Theo dõi thu chi cá nhân theo ngày, tuần, tháng, năm
                     </p>
                   </div>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
-                    fundType === 'personal'
-                      ? 'bg-white text-rose-600'
-                      : 'bg-rose-50 text-rose-600'
-                  }`}
-                >
-                  {fundType === 'personal' ? 'Đang chọn' : 'Xem quỹ'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSwitchFund('couple')}
-                className={`flex items-center justify-between rounded-3xl border p-5 text-left transition ${
-                  fundType === 'couple'
-                    ? 'border-red-600 bg-red-600 text-white shadow-sm'
-                    : 'border-rose-100 bg-white text-slate-900 hover:border-red-300'
-                }`}
-              >
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-red-600 bg-red-600 px-6 py-5 text-white shadow-sm">
                 <div className="flex items-center gap-3.5">
-                  <span
-                    className={`rounded-2xl p-3 ${
-                      fundType === 'couple'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-red-50 text-red-600'
-                    }`}
-                  >
+                  <span className="rounded-2xl bg-white/20 p-3 text-white">
                     <Heart className="h-5 w-5" />
                   </span>
                   <div>
-                    <p
-                      className={`text-[11px] font-semibold uppercase tracking-wide ${
-                        fundType === 'couple' ? 'text-red-100' : 'text-red-500'
-                      }`}
-                    >
-                      Phần 2
-                    </p>
-                    <h2 className="text-base font-bold">Quỹ Cặp Đôi</h2>
-                    <p
-                      className={`text-xs ${
-                        fundType === 'couple' ? 'text-red-100' : 'text-slate-500'
-                      }`}
-                    >
-                      Đóng góp chung, hẹn hò &amp; du lịch hai người
+                    <h2 className="text-lg font-bold">Quỹ Cặp Đôi</h2>
+                    <p className="text-xs text-red-100">
+                      Theo dõi đóng góp chung, hẹn hò &amp; du lịch của hai người
                     </p>
                   </div>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
-                    fundType === 'couple'
-                      ? 'bg-white text-red-600'
-                      : 'bg-red-50 text-red-600'
-                  }`}
-                >
-                  {fundType === 'couple' ? 'Đang chọn' : 'Xem quỹ'}
-                </span>
-              </button>
-            </div>
+              </div>
+            )}
 
             {/* Timeframe Filter Bar: Ngày · Tuần · Tháng · Năm + Date Picker + Tools */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-100 bg-white p-3.5">
