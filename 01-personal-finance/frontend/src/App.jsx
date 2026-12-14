@@ -40,6 +40,7 @@ import CategoryPieChart from './components/CategoryPieChart';
 import BudgetTracker from './components/BudgetTracker';
 import TransactionForm from './components/TransactionForm';
 import TransactionTable from './components/TransactionTable';
+import QuickEntryModal from './components/QuickEntryModal';
 import AdminPanel from './components/AdminPanel';
 
 const PERIODS = [
@@ -87,6 +88,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const [fundMenuOpen, setFundMenuOpen] = useState(false);
+  const [quickCategory, setQuickCategory] = useState(null);
   const fileInputRef = useRef(null);
   const fundMenuRef = useRef(null);
 
@@ -599,7 +601,7 @@ export default function App() {
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Hiển thị theo{' '}
+                    Bấm vào từng ô để ghi nhanh thu chi · Hiển thị theo{' '}
                     <strong>
                       {PERIODS.find((p) => p.key === period)?.label.toLowerCase()}
                     </strong>{' '}
@@ -615,16 +617,18 @@ export default function App() {
                   const amount = stat?.amount || 0;
                   const count = stat?.count || 0;
                   return (
-                    <div
+                    <button
                       key={cat.name}
-                      className="rounded-2xl border border-rose-100 bg-[#FFF7F8] p-3.5 transition hover:border-rose-300"
+                      type="button"
+                      onClick={() => (user ? setQuickCategory(cat) : openAuth('login'))}
+                      className="group rounded-2xl border border-rose-100 bg-[#FFF7F8] p-3.5 text-left transition hover:-translate-y-0.5 hover:border-rose-400 hover:bg-rose-50/70 hover:shadow-xs"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="rounded-xl bg-white p-2 text-rose-600 shadow-2xs">
+                        <span className="rounded-xl bg-white p-2 text-rose-600 shadow-2xs transition group-hover:bg-rose-600 group-hover:text-white">
                           <Icon className="h-4 w-4" />
                         </span>
-                        <span className="text-[10px] font-medium text-slate-400">
-                          {count} mục
+                        <span className="text-[10px] font-medium text-slate-400 group-hover:text-rose-600">
+                          {count > 0 ? `${count} mục` : '+ Ghi'}
                         </span>
                       </div>
                       <p className="mt-2.5 truncate text-xs font-semibold text-slate-800">
@@ -633,7 +637,7 @@ export default function App() {
                       <p className="mt-0.5 text-sm font-extrabold text-rose-600">
                         {formatVND(amount)}
                       </p>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -739,6 +743,22 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Quick Entry Modal when clicking any Category Tile */}
+      {quickCategory && (
+        <QuickEntryModal
+          category={quickCategory}
+          fundType={fundType}
+          defaultDate={refDate}
+          onClose={() => setQuickCategory(null)}
+          onSaved={(catName, amountVal, txType) => {
+            showToast(
+              `Đã lưu ${txType === 'income' ? '+' : '-'}${formatVND(amountVal)} (${catName}).`
+            );
+            loadFinanceData();
+          }}
+        />
+      )}
 
       {/* Clean Minimal Footer */}
       <footer className="mt-10 border-t border-rose-100 bg-white">
