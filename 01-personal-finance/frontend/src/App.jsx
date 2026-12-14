@@ -826,19 +826,8 @@ export default function App() {
 
       {/* Clean Minimal Footer */}
       <footer className="mt-10 border-t border-rose-100 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-400 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-4 text-xs sm:px-6">
           <span className="font-semibold text-rose-600">Sổ Quỹ © 2026</span>
-          <div className="flex items-center gap-4">
-            <button onClick={() => setPage('home')} className="hover:text-rose-600">
-              Trang chủ
-            </button>
-            <button onClick={() => setPage('about')} className="hover:text-rose-600">
-              Giới thiệu
-            </button>
-            <button onClick={() => setPage('contact')} className="hover:text-rose-600">
-              Liên hệ
-            </button>
-          </div>
         </div>
       </footer>
     </div>
