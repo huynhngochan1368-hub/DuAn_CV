@@ -216,8 +216,10 @@ def register(payload: UserRegister):
             seed_demo=payload.seed_demo_data,
             role="user",
         )
-    except sqlite3.IntegrityError:
-        raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
+    except Exception as exc:
+        if "unique" in str(exc).lower() or isinstance(exc, sqlite3.IntegrityError):
+            raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
+        raise
 
     token = create_access_token(user["id"], user["email"])
     return {"access_token": token, "token_type": "bearer", "user": user}
@@ -953,14 +955,16 @@ def _get_daily_missions(conn: sqlite3.Connection, user_id: int, today_str: str) 
         ).fetchone()
         is not None
     )
-    tx_today = conn.execute(
-        "SELECT COUNT(*) FROM transactions WHERE user_id = ? AND date = ?",
+    tx_today_row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM transactions WHERE user_id = ? AND date = ?",
         (user_id, today_str),
-    ).fetchone()[0]
-    budget_set = conn.execute(
-        "SELECT COUNT(*) FROM budgets WHERE user_id = ? AND monthly_limit > 0",
+    ).fetchone()
+    tx_today = tx_today_row["cnt"] if tx_today_row else 0
+    budget_set_row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM budgets WHERE user_id = ? AND monthly_limit > 0",
         (user_id,),
-    ).fetchone()[0]
+    ).fetchone()
+    budget_set = budget_set_row["cnt"] if budget_set_row else 0
 
     claimed_rows = conn.execute(
         "SELECT mission_key FROM claimed_missions WHERE user_id = ? AND claim_date = ?",

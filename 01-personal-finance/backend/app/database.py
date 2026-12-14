@@ -1,11 +1,18 @@
+import os
 import secrets
 import sqlite3
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Sequence
 
 from .auth import hash_password
 
 DB_PATH = Path(__file__).resolve().parent.parent / "finance.db"
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_POSTGRES = DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql://")
+
+if USE_POSTGRES:
+    import psycopg
+    from psycopg.rows import dict_row
 
 ADMIN_EMAIL = "admin@soquy.vn"
 ADMIN_PASSWORD = "admin123"
@@ -33,12 +40,9 @@ INCOME_CATEGORIES = [
     "Thu nhập phụ",
 ]
 
-# Mặc định tất cả các hạng mục ở mức 0đ vì chưa cập nhật số tiền chính thức
 DEFAULT_BUDGETS = {cat: 0.0 for cat in EXPENSE_CATEGORIES}
 
-# (date, description, amount, type, fund_type, contributor, category, payment_method, ml_confidence)
 SEED_TRANSACTIONS = [
-    # --- Quỹ cá nhân (2026-10 -> 2026-12) ---
     ("2026-10-01", "Trợ cấp gia đình tháng 10", 4000000, "income", "personal", "Mình", "Trợ cấp & Học bổng", "Chuyển khoản", 0.96),
     ("2026-10-02", "Tiền thuê trọ tháng 10", 2100000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.98),
     ("2026-10-04", "Phở bò tái nạm", 50000, "expense", "personal", "Mình", "Ăn uống", "Tiền mặt", 0.96),
@@ -72,7 +76,6 @@ SEED_TRANSACTIONS = [
     ("2026-12-11", "Khám răng định kỳ nha khoa", 450000, "expense", "personal", "Mình", "Sức khỏe", "Chuyển khoản", 0.95),
     ("2026-12-12", "Cơm gà xối mỡ tối", 48000, "expense", "personal", "Mình", "Ăn uống", "Tiền mặt", 0.96),
 
-    # --- Quỹ cặp đôi (2026-11 -> 2026-12) ---
     ("2026-11-01", "Góp quỹ cặp đôi tháng 11", 1500000, "income", "couple", "Mình", "Thu nhập phụ", "Chuyển khoản", 0.90),
     ("2026-11-01", "Góp quỹ cặp đôi tháng 11", 1500000, "income", "couple", "Người ấy", "Thu nhập phụ", "Chuyển khoản", 0.90),
     ("2026-11-06", "Ăn lẩu Haidilao cuối tuần", 680000, "expense", "couple", "Quỹ chung", "Ăn uống", "Chuyển khoản", 0.92),
@@ -90,14 +93,99 @@ SEED_TRANSACTIONS = [
 ]
 
 
-def get_connection() -> sqlite3.Connection:
+class _PgCursorWrapper:
+    """Thin adapter so PostgreSQL (psycopg) matches the sqlite3 cursor interface used in app."""
+
+    def __init__(self, pg_cursor):
+        self._cur = pg_cursor
+        self.lastrowid: Optional[int] = None
+
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
+    @staticmethod
+    def _adapt_sql(sql: str) -> str:
+        adapted = sql.replace("?", "%s")
+        # Convert SQLite's INSERT OR IGNORE into PostgreSQL ON CONFLICT DO NOTHING
+        if "INSERT OR IGNORE INTO" in adapted.upper():
+            adapted = adapted.replace("INSERT OR IGNORE INTO", "INSERT INTO")
+            adapted = adapted.replace("insert or ignore into", "INSERT INTO")
+            adapted = adapted.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        return adapted
+
+    def execute(self, sql: str, params: Sequence[Any] = ()):
+        adapted = self._adapt_sql(sql)
+        upper = adapted.lstrip().upper()
+        needs_id = (
+            upper.startswith("INSERT INTO")
+            and "RETURNING" not in upper
+            and "ON CONFLICT" not in upper
+            and any(
+                tbl in upper
+                for tbl in (
+                    "INTO USERS ",
+                    "INTO TRANSACTIONS ",
+                    "INTO DAILY_CHECKINS ",
+                    "INTO CONTACT_MESSAGES ",
+                    "INTO COUPLE_GROUPS ",
+                )
+            )
+        )
+        if needs_id:
+            adapted = adapted.rstrip().rstrip(";") + " RETURNING id"
+
+        self._cur.execute(adapted, params if params else None)
+        if needs_id:
+            row = self._cur.fetchone()
+            self.lastrowid = int(row["id"]) if row and "id" in row else None
+        return self
+
+    def executemany(self, sql: str, seq_of_params: Sequence[Sequence[Any]]):
+        adapted = self._adapt_sql(sql)
+        self._cur.executemany(adapted, seq_of_params)
+        return self
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+
+class _PgConnectionWrapper:
+    def __init__(self, pg_conn):
+        self._conn = pg_conn
+
+    def cursor(self) -> _PgCursorWrapper:
+        return _PgCursorWrapper(self._conn.cursor(row_factory=dict_row))
+
+    def execute(self, sql: str, params: Sequence[Any] = ()):
+        cur = self.cursor()
+        return cur.execute(sql, params)
+
+    def executemany(self, sql: str, seq_of_params: Sequence[Sequence[Any]]):
+        cur = self.cursor()
+        return cur.executemany(sql, seq_of_params)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+def get_connection():
+    if USE_POSTGRES:
+        pg_conn = psycopg.connect(DATABASE_URL)
+        return _PgConnectionWrapper(pg_conn)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
-def seed_user_budgets(conn: sqlite3.Connection, user_id: int) -> None:
+def seed_user_budgets(conn, user_id: int) -> None:
     rows = []
     for fund_type in ("personal", "couple"):
         for cat, limit in DEFAULT_BUDGETS.items():
@@ -111,7 +199,7 @@ def seed_user_budgets(conn: sqlite3.Connection, user_id: int) -> None:
     )
 
 
-def seed_user_demo_transactions(conn: sqlite3.Connection, user_id: int) -> int:
+def seed_user_demo_transactions(conn, user_id: int) -> int:
     conn.executemany(
         """
         INSERT INTO transactions (
@@ -124,11 +212,118 @@ def seed_user_demo_transactions(conn: sqlite3.Connection, user_id: int) -> int:
     return len(SEED_TRANSACTIONS)
 
 
-def init_db() -> None:
-    conn = get_connection()
+def _init_postgres(conn) -> None:
     cur = conn.cursor()
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            full_name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
+            coins INTEGER NOT NULL DEFAULT 0,
+            points INTEGER NOT NULL DEFAULT 0,
+            streak_days INTEGER NOT NULL DEFAULT 0,
+            last_checkin_date TEXT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS transactions (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            date TEXT NOT NULL,
+            description TEXT NOT NULL,
+            amount DOUBLE PRECISION NOT NULL,
+            type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+            fund_type TEXT NOT NULL DEFAULT 'personal' CHECK(fund_type IN ('personal', 'couple')),
+            contributor TEXT NOT NULL DEFAULT 'Mình',
+            category TEXT NOT NULL,
+            payment_method TEXT NOT NULL DEFAULT 'Chuyển khoản',
+            ml_confidence DOUBLE PRECISION,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS budgets (
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            fund_type TEXT NOT NULL DEFAULT 'personal' CHECK(fund_type IN ('personal', 'couple')),
+            category TEXT NOT NULL,
+            monthly_limit DOUBLE PRECISION NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, fund_type, category)
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS daily_checkins (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            checkin_date TEXT NOT NULL,
+            coins_earned INTEGER NOT NULL DEFAULT 10,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            UNIQUE(user_id, checkin_date)
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS claimed_missions (
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            mission_key TEXT NOT NULL,
+            claim_date TEXT NOT NULL,
+            PRIMARY KEY (user_id, mission_key, claim_date)
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS unlocked_badges (
+            user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            badge_key TEXT NOT NULL,
+            unlocked_at TIMESTAMPTZ DEFAULT NOW(),
+            PRIMARY KEY (user_id, badge_key)
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            full_name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS couple_groups (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            invite_code TEXT NOT NULL UNIQUE,
+            user1_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user2_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
+            invited_email TEXT,
+            status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'active')),
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+        """
+    )
+    # Performance indexes on foreign keys & hot filters
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_tx_user_fund_date ON transactions (user_id, fund_type, date DESC)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_couple_u1 ON couple_groups (user1_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_couple_u2 ON couple_groups (user2_id)")
 
-    # Check if schema needs upgrade
+
+def _init_sqlite(conn) -> None:
+    cur = conn.cursor()
     user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
     tx_cols = [r["name"] for r in cur.execute("PRAGMA table_info(transactions)").fetchall()]
     budget_cols = [r["name"] for r in cur.execute("PRAGMA table_info(budgets)").fetchall()]
@@ -155,7 +350,6 @@ def init_db() -> None:
         """
     )
 
-    # Non-destructive column migration for rewards fields
     user_cols = [r["name"] for r in cur.execute("PRAGMA table_info(users)").fetchall()]
     if "coins" not in user_cols:
         cur.execute("ALTER TABLE users ADD COLUMN coins INTEGER NOT NULL DEFAULT 0")
@@ -179,7 +373,6 @@ def init_db() -> None:
         )
         """
     )
-
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS claimed_missions (
@@ -191,7 +384,6 @@ def init_db() -> None:
         )
         """
     )
-
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS unlocked_badges (
@@ -203,7 +395,6 @@ def init_db() -> None:
         )
         """
     )
-
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS contact_messages (
@@ -216,7 +407,6 @@ def init_db() -> None:
         )
         """
     )
-
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS couple_groups (
@@ -232,7 +422,6 @@ def init_db() -> None:
         )
         """
     )
-
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS transactions (
@@ -252,7 +441,6 @@ def init_db() -> None:
         )
         """
     )
-
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS budgets (
@@ -266,7 +454,15 @@ def init_db() -> None:
         """
     )
 
-    # Ensure built-in Admin account exists
+
+def init_db() -> None:
+    conn = get_connection()
+    if USE_POSTGRES:
+        _init_postgres(conn)
+    else:
+        _init_sqlite(conn)
+
+    cur = conn.cursor()
     admin_row = cur.execute("SELECT id FROM users WHERE email = ?", (ADMIN_EMAIL,)).fetchone()
     if not admin_row:
         cur.execute(
@@ -276,7 +472,6 @@ def init_db() -> None:
         admin_id = cur.lastrowid
         seed_user_budgets(conn, admin_id)
 
-    # Ensure built-in Demo User account exists
     demo_row = cur.execute("SELECT id FROM users WHERE email = ?", (DEMO_EMAIL,)).fetchone()
     if not demo_row:
         cur.execute(
@@ -292,6 +487,13 @@ def init_db() -> None:
 
     conn.commit()
     conn.close()
+
+
+def _normalize_row(row) -> Dict[str, Any]:
+    d = dict(row)
+    if d.get("created_at") is not None and not isinstance(d["created_at"], str):
+        d["created_at"] = str(d["created_at"])
+    return d
 
 
 def create_user(
@@ -314,7 +516,7 @@ def create_user(
         (user_id,),
     ).fetchone()
     conn.close()
-    return dict(row)
+    return _normalize_row(row)
 
 
 def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
@@ -324,7 +526,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
         (email.strip().lower(),),
     ).fetchone()
     conn.close()
-    return dict(row) if row else None
+    return _normalize_row(row) if row else None
 
 
 def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
@@ -334,7 +536,7 @@ def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
         (user_id,),
     ).fetchone()
     conn.close()
-    return dict(row) if row else None
+    return _normalize_row(row) if row else None
 
 
 def list_all_users_with_stats() -> List[Dict[str, Any]]:
@@ -355,7 +557,7 @@ def list_all_users_with_stats() -> List[Dict[str, Any]]:
         """
     ).fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    return [_normalize_row(r) for r in rows]
 
 
 def update_user_role(user_id: int, role: str) -> Optional[Dict[str, Any]]:
@@ -368,7 +570,7 @@ def update_user_role(user_id: int, role: str) -> Optional[Dict[str, Any]]:
         (user_id,),
     ).fetchone()
     conn.close()
-    return dict(row) if row else None
+    return _normalize_row(row) if row else None
 
 
 def reset_demo_data(user_id: int) -> int:
@@ -399,7 +601,7 @@ def get_active_couple_group(user_id: int) -> Optional[Dict[str, Any]]:
         (user_id, user_id),
     ).fetchone()
     conn.close()
-    return dict(row) if row else None
+    return _normalize_row(row) if row else None
 
 
 def get_pending_couple_by_owner(user_id: int) -> Optional[Dict[str, Any]]:
@@ -416,7 +618,7 @@ def get_pending_couple_by_owner(user_id: int) -> Optional[Dict[str, Any]]:
         (user_id,),
     ).fetchone()
     conn.close()
-    return dict(row) if row else None
+    return _normalize_row(row) if row else None
 
 
 def get_incoming_couple_invites(email: str) -> List[Dict[str, Any]]:
@@ -433,7 +635,7 @@ def get_incoming_couple_invites(email: str) -> List[Dict[str, Any]]:
         (email.strip(),),
     ).fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    return [_normalize_row(r) for r in rows]
 
 
 def generate_invite_code() -> str:
