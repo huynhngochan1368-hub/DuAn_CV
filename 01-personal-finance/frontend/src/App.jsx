@@ -18,7 +18,7 @@ import {
   AlertTriangle,
   Heart,
   ChevronDown,
-  UserPlus,
+  Link2,
   Unlink,
   Utensils,
   Plane,
@@ -557,10 +557,10 @@ export default function App() {
                       onClick={() => setCoupleModalOpen(true)}
                       className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-red-600 shadow-xs transition hover:bg-rose-50"
                     >
-                      <UserPlus className="h-4 w-4" />
+                      <Link2 className="h-4 w-4" />
                       {coupleStatus?.status === 'pending'
                         ? `Mã mời: ${coupleStatus.group?.invite_code}`
-                        : 'Liên kết người ấy'}
+                        : 'Liên kết'}
                     </button>
                   )
                 )}
