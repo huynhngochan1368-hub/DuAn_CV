@@ -13,21 +13,30 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
   const [editingCat, setEditingCat] = useState(null);
   const [limitValue, setLimitValue] = useState('');
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const startEdit = (item) => {
+    setErrorMsg('');
     setEditingCat(item.category);
     const val = Math.round(item.monthly_limit || 0);
     setLimitValue(val > 0 ? formatAmountInput(val) : '');
   };
 
   const handleSave = async (category) => {
+    setErrorMsg('');
     const num = parseAmountInput(limitValue);
+    if (!limitValue.trim()) {
+      setErrorMsg('Vui lòng nhập số tiền mục tiêu trước khi bấm lưu.');
+      return;
+    }
     if (Number.isNaN(num) || num < 0) return;
     setSaving(true);
     try {
       await api.updateBudget(fundType, category, num);
       setEditingCat(null);
       onUpdated();
+    } catch (err) {
+      setErrorMsg(err.message || 'Không thể lưu hạn mức.');
     } finally {
       setSaving(false);
     }
@@ -38,13 +47,19 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
-            Chi tiêu &amp; Hạn mức Theo Danh mục ({PERIOD_LABEL[period] || 'tháng'})
+            Chi tiêu &amp; Mục tiêu Theo Danh mục ({PERIOD_LABEL[period] || 'tháng'})
           </h2>
           <p className="text-xs text-slate-500">
-            Mặc định 0 ₫ — nhấn nút sửa để đặt hạn mức chính thức cho từng danh mục
+            Bấm <strong>Chưa đặt</strong> hoặc icon bút, nhập số tiền mục tiêu rồi bấm dấu ✓ để lưu
           </p>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="space-y-3">
         {(breakdown || []).map((item) => {
@@ -67,7 +82,7 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
 
           return (
             <div key={item.category} className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="truncate font-medium text-slate-800">{item.category}</span>
                   {isUnset ? (
@@ -95,25 +110,36 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
                       inputMode="numeric"
                       autoFocus
                       value={limitValue}
-                      onChange={(e) => setLimitValue(formatAmountInput(e.target.value))}
+                      onChange={(e) => {
+                        setErrorMsg('');
+                        setLimitValue(formatAmountInput(e.target.value));
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleSave(item.category);
-                        if (e.key === 'Escape') setEditingCat(null);
+                        if (e.key === 'Escape') {
+                          setEditingCat(null);
+                          setErrorMsg('');
+                        }
                       }}
-                      className="w-28 rounded-lg border border-rose-200 px-2 py-1 text-right text-xs font-semibold focus:border-rose-500 focus:outline-none"
-                      placeholder="VD: 1.000.000"
+                      className="w-32 rounded-lg border border-rose-300 px-2.5 py-1 text-right text-xs font-semibold focus:border-rose-500 focus:outline-none"
+                      placeholder="Nhập số tiền..."
                     />
                     <button
+                      type="button"
                       onClick={() => handleSave(item.category)}
                       disabled={saving}
-                      className="rounded-lg bg-rose-600 p-1 text-white hover:bg-rose-700"
-                      title="Lưu hạn mức"
+                      className="rounded-lg bg-rose-600 p-1.5 text-white hover:bg-rose-700 disabled:opacity-50"
+                      title="Lưu mục tiêu"
                     >
                       <Check className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => setEditingCat(null)}
-                      className="rounded-lg bg-rose-50 p-1 text-slate-600 hover:bg-rose-100"
+                      type="button"
+                      onClick={() => {
+                        setEditingCat(null);
+                        setErrorMsg('');
+                      }}
+                      className="rounded-lg bg-rose-50 p-1.5 text-slate-600 hover:bg-rose-100"
                       title="Hủy"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -122,16 +148,18 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
                 ) : (
                   <div className="flex items-center gap-2 text-slate-500">
                     <span>
+                      Đã chi:{' '}
                       <strong className="text-slate-800">{formatVND(item.amount)}</strong>
-                      {' / '}
-                      <span className={isUnset ? 'text-slate-400' : 'text-slate-600'}>
-                        {formatVND(item.budget_limit)}
-                      </span>
+                      {' · Mục tiêu: '}
+                      <strong className={isUnset ? 'text-slate-400' : 'text-rose-600'}>
+                        {isUnset ? '0 ₫' : formatVND(item.budget_limit)}
+                      </strong>
                     </span>
                     <button
+                      type="button"
                       onClick={() => startEdit(item)}
                       className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      title="Cập nhật hạn mức tháng"
+                      title="Đặt / sửa mục tiêu"
                     >
                       <Pencil className="h-3 w-3" />
                     </button>
