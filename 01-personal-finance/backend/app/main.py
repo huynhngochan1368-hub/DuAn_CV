@@ -523,8 +523,8 @@ def get_monthly_cashflow(
                 "month": label_fn(k),
                 "income": inc,
                 "expense": exp,
-                "savings": inc - exp,
-                "savings_rate": round(((inc - exp) / inc) * 100, 1) if inc > 0 else 0.0,
+                "savings": max(inc - exp, 0.0),
+                "savings_rate": round((max(inc - exp, 0.0) / inc) * 100, 1) if inc > 0 else 0.0,
             }
         )
     return result

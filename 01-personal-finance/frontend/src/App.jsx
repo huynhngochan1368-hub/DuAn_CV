@@ -730,12 +730,12 @@ export default function App() {
                             <div className="text-right">
                               {c.contributed > 0 && (
                                 <p className="font-semibold text-pink-600">
-                                  +{formatVND(c.contributed)}
+                                  Đã góp: {formatVND(c.contributed)}
                                 </p>
                               )}
                               {c.spent > 0 && (
                                 <p className="font-medium text-red-600">
-                                  -{formatVND(c.spent)}
+                                  Đã chi: {formatVND(c.spent)}
                                 </p>
                               )}
                             </div>

@@ -37,8 +37,8 @@ export default function CategoryPieChart({ data }) {
           Chưa có dữ liệu chi tiêu trong kỳ này.
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
-          <div className="h-56 w-full">
+        <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
+          <div className="h-52 w-full sm:col-span-5">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -47,8 +47,8 @@ export default function CategoryPieChart({ data }) {
                   nameKey="category"
                   cx="50%"
                   cy="50%"
-                  innerRadius={50}
-                  outerRadius={78}
+                  innerRadius={44}
+                  outerRadius={72}
                   paddingAngle={2.5}
                 >
                   {nonZero.map((entry, idx) => (
@@ -67,7 +67,7 @@ export default function CategoryPieChart({ data }) {
             </ResponsiveContainer>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 sm:col-span-7">
             {nonZero.map((item, idx) => (
               <div key={item.category} className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2 min-w-0">

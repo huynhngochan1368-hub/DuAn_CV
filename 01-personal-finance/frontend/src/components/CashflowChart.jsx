@@ -51,7 +51,7 @@ export default function CashflowChart({ data, fundType, period = 'month' }) {
             <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#ffe4e6" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#64748b' }} />
-              <YAxis tickFormatter={formatShortM} tick={{ fontSize: 12, fill: '#64748b' }} />
+              <YAxis domain={[0, 'auto']} tickFormatter={formatShortM} tick={{ fontSize: 12, fill: '#64748b' }} />
               <Tooltip
                 formatter={(value, name) => [formatVND(value), name]}
                 contentStyle={{
