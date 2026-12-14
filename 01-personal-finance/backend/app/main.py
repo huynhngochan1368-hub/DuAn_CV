@@ -390,7 +390,9 @@ def get_analytics_summary(
 
     total_income = sum(tx["amount"] for tx in filtered if tx["type"] == "income")
     total_expense = sum(tx["amount"] for tx in filtered if tx["type"] == "expense")
-    net_balance = total_income - total_expense
+    raw_balance = total_income - total_expense
+    net_balance = max(raw_balance, 0.0)
+    deficit = max(-raw_balance, 0.0)
     savings_rate = round((net_balance / total_income) * 100, 1) if total_income > 0 else 0.0
 
     dates = sorted({tx["date"] for tx in filtered if tx["type"] == "expense"})
@@ -446,6 +448,7 @@ def get_analytics_summary(
         "total_income": total_income,
         "total_expense": total_expense,
         "net_balance": net_balance,
+        "deficit": deficit,
         "savings_rate": savings_rate,
         "avg_daily_expense": avg_daily_expense,
         "transaction_count": len(filtered),

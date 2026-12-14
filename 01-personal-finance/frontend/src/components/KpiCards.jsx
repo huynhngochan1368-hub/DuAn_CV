@@ -35,8 +35,15 @@ export default function KpiCards({ summary, fundType }) {
     },
     {
       label: isCouple ? 'Số Dư Quỹ Hiện Tại' : 'Số Dư & Tiết Kiệm',
-      value: formatVND(summary.net_balance),
-      sub: `Tỷ lệ tích lũy: ${summary.savings_rate}%`,
+      value: formatVND(Math.max(summary.net_balance || 0, 0)),
+      sub:
+        summary.total_income <= 0 && summary.total_expense > 0
+          ? isCouple
+            ? 'Chưa đóng góp tiền vào quỹ'
+            : 'Chưa ghi nhận thu nhập trong kỳ'
+          : summary.deficit > 0
+          ? `Chi vượt quỹ: ${formatVND(summary.deficit)}`
+          : `Tỷ lệ tích lũy: ${summary.savings_rate}%`,
       icon: Wallet,
       color: 'text-rose-600 bg-rose-50',
     },
