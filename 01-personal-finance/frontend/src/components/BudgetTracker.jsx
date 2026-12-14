@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pencil, Check, X } from 'lucide-react';
-import { api, formatVND } from '../api';
+import { api, formatVND, formatAmountInput, parseAmountInput } from '../api';
 
 const PERIOD_LABEL = {
   day: 'ngày',
@@ -16,11 +16,12 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
 
   const startEdit = (item) => {
     setEditingCat(item.category);
-    setLimitValue(String(Math.round(item.monthly_limit || 0)));
+    const val = Math.round(item.monthly_limit || 0);
+    setLimitValue(val > 0 ? formatAmountInput(val) : '');
   };
 
   const handleSave = async (category) => {
-    const num = Number(limitValue);
+    const num = parseAmountInput(limitValue);
     if (Number.isNaN(num) || num < 0) return;
     setSaving(true);
     try {
@@ -77,13 +78,12 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
                 {editingCat === item.category ? (
                   <div className="flex items-center gap-1.5">
                     <input
-                      type="number"
-                      min="0"
-                      step="50000"
+                      type="text"
+                      inputMode="numeric"
                       value={limitValue}
-                      onChange={(e) => setLimitValue(e.target.value)}
-                      className="w-28 rounded-lg border border-rose-200 px-2 py-1 text-right text-xs focus:border-rose-500 focus:outline-none"
-                      placeholder="Hạn mức/tháng"
+                      onChange={(e) => setLimitValue(formatAmountInput(e.target.value))}
+                      className="w-28 rounded-lg border border-rose-200 px-2 py-1 text-right text-xs font-semibold focus:border-rose-500 focus:outline-none"
+                      placeholder="VD: 1.000.000"
                     />
                     <button
                       onClick={() => handleSave(item.category)}

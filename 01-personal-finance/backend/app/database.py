@@ -1,3 +1,4 @@
+import secrets
 import sqlite3
 from pathlib import Path
 from typing import List, Dict, Any, Optional
@@ -218,6 +219,22 @@ def init_db() -> None:
 
     cur.execute(
         """
+        CREATE TABLE IF NOT EXISTS couple_groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            invite_code TEXT NOT NULL UNIQUE,
+            user1_id INTEGER NOT NULL,
+            user2_id INTEGER,
+            invited_email TEXT,
+            status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'active')),
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user1_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (user2_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+        """
+    )
+
+    cur.execute(
+        """
         CREATE TABLE IF NOT EXISTS transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -366,20 +383,105 @@ def reset_demo_data(user_id: int) -> int:
     return count
 
 
+def get_active_couple_group(user_id: int) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    row = conn.execute(
+        """
+        SELECT cg.*,
+               u1.full_name AS user1_name, u1.email AS user1_email,
+               u2.full_name AS user2_name, u2.email AS user2_email
+        FROM couple_groups cg
+        JOIN users u1 ON u1.id = cg.user1_id
+        LEFT JOIN users u2 ON u2.id = cg.user2_id
+        WHERE cg.status = 'active' AND (cg.user1_id = ? OR cg.user2_id = ?)
+        LIMIT 1
+        """,
+        (user_id, user_id),
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def get_pending_couple_by_owner(user_id: int) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    row = conn.execute(
+        """
+        SELECT cg.*, u1.full_name AS user1_name, u1.email AS user1_email
+        FROM couple_groups cg
+        JOIN users u1 ON u1.id = cg.user1_id
+        WHERE cg.status = 'pending' AND cg.user1_id = ?
+        ORDER BY cg.id DESC
+        LIMIT 1
+        """,
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def get_incoming_couple_invites(email: str) -> List[Dict[str, Any]]:
+    conn = get_connection()
+    rows = conn.execute(
+        """
+        SELECT cg.id, cg.invite_code, cg.created_at,
+               u1.full_name AS inviter_name, u1.email AS inviter_email
+        FROM couple_groups cg
+        JOIN users u1 ON u1.id = cg.user1_id
+        WHERE cg.status = 'pending' AND LOWER(cg.invited_email) = LOWER(?)
+        ORDER BY cg.id DESC
+        """,
+        (email.strip(),),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def generate_invite_code() -> str:
+    digits = "".join(secrets.choice("0123456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4))
+    return f"SQ-{digits}"
+
+
+def get_couple_member_ids(user_id: int) -> List[int]:
+    group = get_active_couple_group(user_id)
+    if group and group.get("user2_id"):
+        return [int(group["user1_id"]), int(group["user2_id"])]
+    return [int(user_id)]
+
+
+def get_couple_budget_owner_id(user_id: int) -> int:
+    group = get_active_couple_group(user_id)
+    if group:
+        return int(group["user1_id"])
+    return int(user_id)
+
+
 def fetch_user_transactions(
     user_id: int, fund_type: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     conn = get_connection()
-    if fund_type in ("personal", "couple"):
+    if fund_type == "couple":
+        member_ids = get_couple_member_ids(user_id)
+        placeholders = ",".join("?" for _ in member_ids)
+        rows = conn.execute(
+            f"""
+            SELECT id, date, description, amount, type, fund_type, contributor,
+                   category, payment_method, ml_confidence
+            FROM transactions
+            WHERE user_id IN ({placeholders}) AND fund_type = 'couple'
+            ORDER BY date DESC, id DESC
+            """,
+            member_ids,
+        ).fetchall()
+    elif fund_type == "personal":
         rows = conn.execute(
             """
             SELECT id, date, description, amount, type, fund_type, contributor,
                    category, payment_method, ml_confidence
             FROM transactions
-            WHERE user_id = ? AND fund_type = ?
+            WHERE user_id = ? AND fund_type = 'personal'
             ORDER BY date DESC, id DESC
             """,
-            (user_id, fund_type),
+            (user_id,),
         ).fetchall()
     else:
         rows = conn.execute(

@@ -131,6 +131,24 @@ export const api = {
       method: 'POST',
     }),
 
+  // Couple Linking
+  getCoupleStatus: () => request('/api/couple/status'),
+  createCoupleInvite: (partner_email = '') =>
+    request('/api/couple/invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ partner_email: partner_email || null }),
+    }),
+  joinCouple: (invite_code) =>
+    request('/api/couple/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invite_code }),
+    }),
+  declineCoupleInvite: (groupId) =>
+    request(`/api/couple/decline/${groupId}`, { method: 'POST' }),
+  unlinkCouple: () => request('/api/couple/unlink', { method: 'POST' }),
+
   // Contact
   submitContact: (payload) =>
     request('/api/contact', {
@@ -156,4 +174,15 @@ export function formatVND(amount) {
     currency: 'VND',
     maximumFractionDigits: 0,
   }).format(amount || 0);
+}
+
+export function parseAmountInput(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+}
+
+export function formatAmountInput(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('vi-VN');
 }

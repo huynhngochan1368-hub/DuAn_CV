@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, PlusCircle } from 'lucide-react';
-import { api } from '../api';
+import { api, formatAmountInput, parseAmountInput } from '../api';
 
 const QUICK_AMOUNTS = [20000, 50000, 100000, 200000, 500000];
 
@@ -8,22 +8,27 @@ export default function QuickEntryModal({
   category,
   fundType,
   defaultDate,
+  contributorOptions,
   onClose,
   onSaved,
 }) {
+  const options =
+    contributorOptions && contributorOptions.length > 0
+      ? contributorOptions
+      : ['Mình', 'Người ấy', 'Quỹ chung'];
   const [type, setType] = useState('expense');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(defaultDate || new Date().toISOString().slice(0, 10));
   const [paymentMethod, setPaymentMethod] = useState('Chuyển khoản');
   const [contributor, setContributor] = useState(
-    fundType === 'couple' ? 'Quỹ chung' : 'Mình'
+    fundType === 'couple' ? 'Quỹ chung' : options[0]
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setContributor(fundType === 'couple' ? (type === 'income' ? 'Mình' : 'Quỹ chung') : 'Mình');
+    setContributor(fundType === 'couple' ? (type === 'income' ? options[0] : 'Quỹ chung') : options[0]);
   }, [fundType, type]);
 
   if (!category) return null;
@@ -31,14 +36,14 @@ export default function QuickEntryModal({
   const Icon = category.icon;
 
   const handleQuickAdd = (val) => {
-    const current = Number(amount) || 0;
-    setAmount(String(current + val));
+    const current = parseAmountInput(amount);
+    setAmount(formatAmountInput(current + val));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    const numAmount = Number(amount);
+    const numAmount = parseAmountInput(amount);
     if (!numAmount || numAmount <= 0) {
       setError('Vui lòng nhập số tiền lớn hơn 0.');
       return;
@@ -129,17 +134,21 @@ export default function QuickEntryModal({
             <label className="mb-1 block text-xs font-medium text-slate-700">
               Số tiền (VNĐ)
             </label>
-            <input
-              type="number"
-              autoFocus
-              min="1000"
-              step="1000"
-              required
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Nhập số tiền..."
-              className="w-full rounded-xl border border-rose-200 px-3.5 py-2.5 text-base font-bold text-slate-900 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                autoFocus
+                required
+                value={amount}
+                onChange={(e) => setAmount(formatAmountInput(e.target.value))}
+                placeholder="VD: 200.000"
+                className="w-full rounded-xl border border-rose-200 py-2.5 pl-3.5 pr-10 text-base font-bold text-slate-900 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
+              />
+              <span className="pointer-events-none absolute right-3.5 top-2.5 text-sm font-bold text-rose-500">
+                ₫
+              </span>
+            </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {QUICK_AMOUNTS.map((v) => (
                 <button
@@ -202,9 +211,11 @@ export default function QuickEntryModal({
                   onChange={(e) => setContributor(e.target.value)}
                   className="w-full rounded-xl border border-rose-100 bg-white px-2.5 py-2 text-xs focus:border-rose-500 focus:outline-none"
                 >
-                  <option value="Mình">Mình</option>
-                  <option value="Người ấy">Người ấy</option>
-                  <option value="Quỹ chung">Quỹ chung</option>
+                  {options.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
               </div>
             )}

@@ -28,6 +28,12 @@ from .database import (
     fetch_user_transactions,
     fetch_all_transactions,
     reset_demo_data,
+    get_active_couple_group,
+    get_pending_couple_by_owner,
+    get_incoming_couple_invites,
+    generate_invite_code,
+    get_couple_member_ids,
+    get_couple_budget_owner_id,
     EXPENSE_CATEGORIES,
     INCOME_CATEGORIES,
 )
@@ -35,6 +41,8 @@ from .ml_model import ExpenseCategorizer
 from .schemas import (
     AuthResponse,
     ContactCreate,
+    CoupleInviteCreate,
+    CoupleJoinRequest,
     RoleUpdate,
     UserLogin,
     UserOut,
@@ -336,11 +344,20 @@ def delete_transaction(
     tx_id: int,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
+    member_ids = get_couple_member_ids(current_user["id"])
+    placeholders = ",".join("?" for _ in member_ids)
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
-        "DELETE FROM transactions WHERE id = ? AND user_id = ?",
-        (tx_id, current_user["id"]),
+        f"""
+        DELETE FROM transactions
+        WHERE id = ?
+          AND (
+            user_id = ?
+            OR (fund_type = 'couple' AND user_id IN ({placeholders}))
+          )
+        """,
+        [tx_id, current_user["id"], *member_ids],
     )
     deleted = cur.rowcount
     conn.commit()
@@ -522,10 +539,15 @@ def get_category_breakdown(
     scoped = _filter_by_period(all_tx, period, ref_date, month)
     filtered = [tx for tx in scoped if tx["type"] == "expense"]
 
+    budget_owner_id = (
+        get_couple_budget_owner_id(current_user["id"])
+        if fund_type == "couple"
+        else current_user["id"]
+    )
     conn = get_connection()
     budget_rows = conn.execute(
         "SELECT category, monthly_limit FROM budgets WHERE user_id = ? AND fund_type = ?",
-        (current_user["id"], fund_type),
+        (budget_owner_id, fund_type),
     ).fetchall()
     conn.close()
     budgets = {r["category"]: float(r["monthly_limit"]) for r in budget_rows}
@@ -585,13 +607,18 @@ def update_budget(
     payload: BudgetUpdate,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
+    budget_owner_id = (
+        get_couple_budget_owner_id(current_user["id"])
+        if payload.fund_type == "couple"
+        else current_user["id"]
+    )
     conn = get_connection()
     conn.execute(
         """
         INSERT INTO budgets (user_id, fund_type, category, monthly_limit) VALUES (?, ?, ?, ?)
         ON CONFLICT(user_id, fund_type, category) DO UPDATE SET monthly_limit = excluded.monthly_limit
         """,
-        (current_user["id"], payload.fund_type, payload.category, payload.monthly_limit),
+        (budget_owner_id, payload.fund_type, payload.category, payload.monthly_limit),
     )
     conn.commit()
     conn.close()
@@ -732,6 +759,175 @@ def export_csv(
 def reset_demo(current_user: Dict[str, Any] = Depends(get_current_user)):
     count = reset_demo_data(current_user["id"])
     return {"reset": True, "transactions_seeded": count}
+
+
+# ---------------- Couple Linking Endpoints ----------------
+
+@app.get("/api/couple/status")
+def get_couple_status(current_user: Dict[str, Any] = Depends(get_current_user)):
+    active = get_active_couple_group(current_user["id"])
+    if active:
+        is_user1 = int(active["user1_id"]) == int(current_user["id"])
+        partner = {
+            "id": active["user2_id"] if is_user1 else active["user1_id"],
+            "full_name": active["user2_name"] if is_user1 else active["user1_name"],
+            "email": active["user2_email"] if is_user1 else active["user1_email"],
+        }
+        return {
+            "status": "active",
+            "group": {
+                "id": active["id"],
+                "invite_code": active["invite_code"],
+                "partner": partner,
+            },
+            "incoming_invites": [],
+        }
+
+    pending = get_pending_couple_by_owner(current_user["id"])
+    incoming = get_incoming_couple_invites(current_user["email"])
+    return {
+        "status": "pending" if pending else "none",
+        "group": (
+            {
+                "id": pending["id"],
+                "invite_code": pending["invite_code"],
+                "invited_email": pending["invited_email"],
+            }
+            if pending
+            else None
+        ),
+        "incoming_invites": incoming,
+    }
+
+
+@app.post("/api/couple/invite")
+def create_couple_invite(
+    payload: CoupleInviteCreate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    if get_active_couple_group(current_user["id"]):
+        raise HTTPException(status_code=400, detail="Bạn đã liên kết Quỹ Cặp Đôi rồi.")
+
+    partner_email = (payload.partner_email or "").strip().lower() or None
+    if partner_email:
+        if partner_email == current_user["email"].lower():
+            raise HTTPException(status_code=400, detail="Không thể tự mời chính mình.")
+        target_user = get_user_by_email(partner_email)
+        if target_user and get_active_couple_group(target_user["id"]):
+            raise HTTPException(
+                status_code=400,
+                detail="Tài khoản này đã liên kết Quỹ Cặp Đôi với người khác.",
+            )
+
+    conn = get_connection()
+    cur = conn.cursor()
+    # Replace any previous pending invite owned by this user
+    cur.execute(
+        "DELETE FROM couple_groups WHERE user1_id = ? AND status = 'pending'",
+        (current_user["id"],),
+    )
+
+    code = generate_invite_code()
+    for _ in range(5):
+        exists = cur.execute(
+            "SELECT 1 FROM couple_groups WHERE invite_code = ?", (code,)
+        ).fetchone()
+        if not exists:
+            break
+        code = generate_invite_code()
+
+    cur.execute(
+        """
+        INSERT INTO couple_groups (invite_code, user1_id, invited_email, status)
+        VALUES (?, ?, ?, 'pending')
+        """,
+        (code, current_user["id"], partner_email),
+    )
+    group_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+    return {
+        "created": True,
+        "id": group_id,
+        "invite_code": code,
+        "invited_email": partner_email,
+    }
+
+
+@app.post("/api/couple/join")
+def join_couple_by_code(
+    payload: CoupleJoinRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    if get_active_couple_group(current_user["id"]):
+        raise HTTPException(status_code=400, detail="Bạn đã liên kết Quỹ Cặp Đôi rồi.")
+
+    code = payload.invite_code.strip().upper()
+    conn = get_connection()
+    cur = conn.cursor()
+    group = cur.execute(
+        "SELECT * FROM couple_groups WHERE UPPER(invite_code) = ? AND status = 'pending'",
+        (code,),
+    ).fetchone()
+
+    if not group:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Mã mời không tồn tại hoặc đã được sử dụng.")
+
+    if int(group["user1_id"]) == int(current_user["id"]):
+        conn.close()
+        raise HTTPException(status_code=400, detail="Bạn không thể dùng mã mời của chính mình.")
+
+    if group["invited_email"] and group["invited_email"].lower() != current_user["email"].lower():
+        conn.close()
+        raise HTTPException(status_code=403, detail="Mã mời này chỉ dành cho email được mời.")
+
+    # Remove any pending invite created by current_user before joining
+    cur.execute(
+        "DELETE FROM couple_groups WHERE user1_id = ? AND status = 'pending'",
+        (current_user["id"],),
+    )
+    cur.execute(
+        "UPDATE couple_groups SET user2_id = ?, status = 'active' WHERE id = ?",
+        (current_user["id"], group["id"]),
+    )
+    conn.commit()
+    conn.close()
+
+    return {"joined": True, "status": get_couple_status(current_user)}
+
+
+@app.post("/api/couple/decline/{group_id}")
+def decline_couple_invite(
+    group_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        DELETE FROM couple_groups
+        WHERE id = ? AND status = 'pending' AND LOWER(invited_email) = LOWER(?)
+        """,
+        (group_id, current_user["email"]),
+    )
+    conn.commit()
+    conn.close()
+    return {"declined": True}
+
+
+@app.post("/api/couple/unlink")
+def unlink_couple(current_user: Dict[str, Any] = Depends(get_current_user)):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "DELETE FROM couple_groups WHERE user1_id = ? OR user2_id = ?",
+        (current_user["id"], current_user["id"]),
+    )
+    conn.commit()
+    conn.close()
+    return {"unlinked": True}
 
 
 # ---------------- Rewards, Daily Check-in & Coins Endpoints ----------------

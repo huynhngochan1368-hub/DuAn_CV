@@ -41,6 +41,7 @@ import BudgetTracker from './components/BudgetTracker';
 import TransactionForm from './components/TransactionForm';
 import TransactionTable from './components/TransactionTable';
 import QuickEntryModal from './components/QuickEntryModal';
+import CoupleLinkCard from './components/CoupleLinkCard';
 import AdminPanel from './components/AdminPanel';
 
 const PERIODS = [
@@ -82,6 +83,7 @@ export default function App() {
   const [monthly, setMonthly] = useState([]);
   const [breakdown, setBreakdown] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [coupleStatus, setCoupleStatus] = useState(null);
   const [filters, setFilters] = useState({ search: '', type: 'all', category: 'all' });
 
   const [loading, setLoading] = useState(false);
@@ -134,7 +136,7 @@ export default function App() {
     if (!user || page !== 'fund') return;
     setError('');
     try {
-      const [catRes, sumRes, monRes, brkRes, txRes] = await Promise.all([
+      const [catRes, sumRes, monRes, brkRes, txRes, coupleRes] = await Promise.all([
         api.getCategories(),
         api.getSummary(fundType, period, refDate),
         api.getMonthlyCashflow(fundType, period, refDate),
@@ -147,6 +149,7 @@ export default function App() {
           type: filters.type,
           category: filters.category,
         }),
+        fundType === 'couple' ? api.getCoupleStatus() : Promise.resolve(null),
       ]);
 
       setCategories(catRes);
@@ -154,6 +157,7 @@ export default function App() {
       setMonthly(monRes);
       setBreakdown(brkRes);
       setTransactions(txRes);
+      setCoupleStatus(coupleRes);
     } catch (err) {
       if (err.status === 401) {
         handleLogout();
@@ -218,6 +222,10 @@ export default function App() {
 
   const isAdmin = user?.role === 'admin';
   const breakdownMap = Object.fromEntries((breakdown || []).map((b) => [b.category, b]));
+  const coupleContributorOptions =
+    coupleStatus?.status === 'active' && coupleStatus?.group?.partner
+      ? [user?.full_name || 'Mình', coupleStatus.group.partner.full_name, 'Quỹ chung']
+      : ['Mình', 'Người ấy', 'Quỹ chung'];
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FFF7F8]">
@@ -522,6 +530,11 @@ export default function App() {
               </div>
             )}
 
+            {/* Couple Linking Card (Invite Code / Email) inside Quỹ Cặp Đôi */}
+            {user && fundType === 'couple' && (
+              <CoupleLinkCard coupleStatus={coupleStatus} onChanged={loadFinanceData} />
+            )}
+
             {/* Timeframe Filter Bar: Ngày · Tuần · Tháng · Năm + Date Picker + Tools */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-100 bg-white p-3.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -715,6 +728,7 @@ export default function App() {
                         <TransactionForm
                           categories={categories}
                           fundType={fundType}
+                          contributorOptions={coupleContributorOptions}
                           onCreated={loadFinanceData}
                         />
                       </div>
@@ -750,6 +764,7 @@ export default function App() {
           category={quickCategory}
           fundType={fundType}
           defaultDate={refDate}
+          contributorOptions={coupleContributorOptions}
           onClose={() => setQuickCategory(null)}
           onSaved={(catName, amountVal, txType) => {
             showToast(

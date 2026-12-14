@@ -88,3 +88,11 @@ class ContactCreate(BaseModel):
     email: str = Field(..., min_length=5, max_length=120)
     subject: str = Field(..., min_length=2, max_length=150)
     message: str = Field(..., min_length=5, max_length=1500)
+
+
+class CoupleInviteCreate(BaseModel):
+    partner_email: Optional[str] = None
+
+
+class CoupleJoinRequest(BaseModel):
+    invite_code: str = Field(..., min_length=4, max_length=20)

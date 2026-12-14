@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { PlusCircle } from 'lucide-react';
-import { api } from '../api';
+import { api, formatAmountInput, parseAmountInput } from '../api';
 
-export default function TransactionForm({ categories, fundType, onCreated }) {
+export default function TransactionForm({ categories, fundType, contributorOptions, onCreated }) {
+  const options =
+    contributorOptions && contributorOptions.length > 0
+      ? contributorOptions
+      : ['Mình', 'Người ấy', 'Quỹ chung'];
   const today = new Date().toISOString().slice(0, 10);
   const [type, setType] = useState('expense');
   const [date, setDate] = useState(today);
@@ -10,14 +14,14 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Chuyển khoản');
-  const [contributor, setContributor] = useState(fundType === 'couple' ? 'Quỹ chung' : 'Mình');
+  const [contributor, setContributor] = useState(fundType === 'couple' ? 'Quỹ chung' : options[0]);
 
   const [suggestedCategory, setSuggestedCategory] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setContributor(fundType === 'couple' ? (type === 'income' ? 'Mình' : 'Quỹ chung') : 'Mình');
+    setContributor(fundType === 'couple' ? (type === 'income' ? options[0] : 'Quỹ chung') : options[0]);
   }, [fundType, type]);
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    const numAmount = Number(amount);
+    const numAmount = parseAmountInput(amount);
     if (!description.trim() || !numAmount || numAmount <= 0) {
       setError('Vui lòng nhập nội dung và số tiền hợp lệ.');
       return;
@@ -151,13 +155,12 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
               Số tiền (VNĐ)
             </label>
             <input
-              type="number"
-              min="1000"
-              step="1000"
+              type="text"
+              inputMode="numeric"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="50000"
-              className="w-full rounded-xl border border-rose-100 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
+              onChange={(e) => setAmount(formatAmountInput(e.target.value))}
+              placeholder="50.000"
+              className="w-full rounded-xl border border-rose-100 px-3 py-2 text-sm font-semibold focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
             />
           </div>
 
@@ -219,9 +222,11 @@ export default function TransactionForm({ categories, fundType, onCreated }) {
                 onChange={(e) => setContributor(e.target.value)}
                 className="w-full rounded-xl border border-rose-100 bg-white px-2.5 py-2 text-xs focus:border-rose-500 focus:outline-none"
               >
-                <option value="Mình">Mình</option>
-                <option value="Người ấy">Người ấy</option>
-                <option value="Quỹ chung">Quỹ chung</option>
+                {options.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
               </select>
             </div>
           )}
