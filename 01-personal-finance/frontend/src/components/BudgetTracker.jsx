@@ -48,7 +48,7 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
 
       <div className="space-y-3">
         {(breakdown || []).map((item) => {
-          const isUnset = item.status === 'unset';
+          const isUnset = item.monthly_limit <= 0 || item.status === 'unset';
           const pct = isUnset ? 0 : Math.min(item.utilization, 100);
           const barColor =
             item.status === 'over'
@@ -62,7 +62,7 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
               : item.status === 'warning'
               ? 'bg-rose-50 text-rose-700'
               : isUnset
-              ? 'bg-rose-50/60 text-slate-400'
+              ? 'bg-rose-50/60 text-slate-400 hover:bg-rose-100 hover:text-rose-600'
               : 'bg-pink-50 text-pink-700';
 
           return (
@@ -70,9 +70,22 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="truncate font-medium text-slate-800">{item.category}</span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${badgeColor}`}>
-                    {isUnset ? 'Chưa đặt' : `${item.utilization}%`}
-                  </span>
+                  {isUnset ? (
+                    <button
+                      type="button"
+                      onClick={() => startEdit(item)}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium transition ${badgeColor}`}
+                      title="Bấm để đặt mục tiêu chi tiêu"
+                    >
+                      Chưa đặt
+                    </button>
+                  ) : (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeColor}`}>
+                      {item.status === 'over'
+                        ? `Vượt mức · ${item.utilization}%`
+                        : `Đã đặt · ${item.utilization}%`}
+                    </span>
+                  )}
                 </div>
 
                 {editingCat === item.category ? (
@@ -80,8 +93,13 @@ export default function BudgetTracker({ breakdown, fundType, period = 'month', o
                     <input
                       type="text"
                       inputMode="numeric"
+                      autoFocus
                       value={limitValue}
                       onChange={(e) => setLimitValue(formatAmountInput(e.target.value))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSave(item.category);
+                        if (e.key === 'Escape') setEditingCat(null);
+                      }}
                       className="w-28 rounded-lg border border-rose-200 px-2 py-1 text-right text-xs font-semibold focus:border-rose-500 focus:outline-none"
                       placeholder="VD: 1.000.000"
                     />
