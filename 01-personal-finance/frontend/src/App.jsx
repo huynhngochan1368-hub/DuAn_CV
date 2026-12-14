@@ -18,6 +18,8 @@ import {
   AlertTriangle,
   Heart,
   ChevronDown,
+  UserPlus,
+  Unlink,
   Utensils,
   Plane,
   Building2,
@@ -41,7 +43,7 @@ import BudgetTracker from './components/BudgetTracker';
 import TransactionForm from './components/TransactionForm';
 import TransactionTable from './components/TransactionTable';
 import QuickEntryModal from './components/QuickEntryModal';
-import CoupleLinkCard from './components/CoupleLinkCard';
+import CoupleLinkModal, { IncomingCoupleInvites } from './components/CoupleLinkCard';
 import AdminPanel from './components/AdminPanel';
 
 const PERIODS = [
@@ -91,6 +93,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [fundMenuOpen, setFundMenuOpen] = useState(false);
   const [quickCategory, setQuickCategory] = useState(null);
+  const [coupleModalOpen, setCoupleModalOpen] = useState(false);
   const fileInputRef = useRef(null);
   const fundMenuRef = useRef(null);
 
@@ -527,12 +530,49 @@ export default function App() {
                     </p>
                   </div>
                 </div>
+
+                {user && (
+                  coupleStatus?.status === 'active' && coupleStatus?.group?.partner ? (
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white/20 px-3.5 py-2 text-xs font-semibold text-white">
+                        <Heart className="h-3.5 w-3.5 fill-white" />
+                        {coupleStatus.group.partner.full_name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.unlinkCouple();
+                          showToast('Đã hủy liên kết Quỹ Cặp Đôi.');
+                          loadFinanceData();
+                        }}
+                        className="rounded-xl bg-white/15 p-2 text-white transition hover:bg-white hover:text-red-600"
+                        title="Hủy liên kết"
+                      >
+                        <Unlink className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setCoupleModalOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-red-600 shadow-xs transition hover:bg-rose-50"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      {coupleStatus?.status === 'pending'
+                        ? `Mã mời: ${coupleStatus.group?.invite_code}`
+                        : 'Liên kết người ấy'}
+                    </button>
+                  )
+                )}
               </div>
             )}
 
-            {/* Couple Linking Card (Invite Code / Email) inside Quỹ Cặp Đôi */}
+            {/* Incoming Couple Invites notification (if someone invited you by email) */}
             {user && fundType === 'couple' && (
-              <CoupleLinkCard coupleStatus={coupleStatus} onChanged={loadFinanceData} />
+              <IncomingCoupleInvites
+                coupleStatus={coupleStatus}
+                onChanged={loadFinanceData}
+              />
             )}
 
             {/* Timeframe Filter Bar: Ngày · Tuần · Tháng · Năm + Date Picker + Tools */}
@@ -772,6 +812,15 @@ export default function App() {
             );
             loadFinanceData();
           }}
+        />
+      )}
+
+      {/* Couple Linking Modal */}
+      {coupleModalOpen && (
+        <CoupleLinkModal
+          coupleStatus={coupleStatus}
+          onClose={() => setCoupleModalOpen(false)}
+          onChanged={loadFinanceData}
         />
       )}
 
