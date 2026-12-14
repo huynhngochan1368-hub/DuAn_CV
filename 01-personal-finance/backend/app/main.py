@@ -91,6 +91,50 @@ def require_admin(current_user: Dict[str, Any] = Depends(get_current_user)) -> D
     return current_user
 
 
+def _parse_ref_date(ref_date: Optional[str]) -> date:
+    if ref_date:
+        try:
+            return date.fromisoformat(ref_date[:10])
+        except ValueError:
+            pass
+    return date.today()
+
+
+def _filter_by_period(
+    transactions: List[Dict[str, Any]],
+    period: str,
+    ref_date_str: Optional[str] = None,
+    month: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    # Backwards-compatible month param
+    if month and month != "all" and period == "all":
+        return [tx for tx in transactions if tx["date"].startswith(month)]
+
+    if period == "all":
+        return transactions
+
+    ref = _parse_ref_date(ref_date_str)
+    if period == "day":
+        target = ref.isoformat()
+        return [tx for tx in transactions if tx["date"] == target]
+
+    if period == "week":
+        week_start = ref - timedelta(days=ref.weekday())
+        week_end = week_start + timedelta(days=6)
+        start_s, end_s = week_start.isoformat(), week_end.isoformat()
+        return [tx for tx in transactions if start_s <= tx["date"] <= end_s]
+
+    if period == "month":
+        prefix = ref.isoformat()[:7]
+        return [tx for tx in transactions if tx["date"].startswith(prefix)]
+
+    if period == "year":
+        prefix = ref.isoformat()[:4]
+        return [tx for tx in transactions if tx["date"].startswith(prefix)]
+
+    return transactions
+
+
 def _flag_anomalies(transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Flag expense transactions that exceed mean + 2*std within their category (z-score > 2)."""
     by_cat: Dict[str, List[float]] = defaultdict(list)
@@ -213,6 +257,8 @@ def get_categories(current_user: Dict[str, Any] = Depends(get_current_user)):
 @app.get("/api/transactions", response_model=List[TransactionOut])
 def list_transactions(
     fund_type: str = Query("personal", pattern="^(personal|couple)$"),
+    period: str = Query("month", pattern="^(day|week|month|year|all)$"),
+    ref_date: Optional[str] = Query(None, description="YYYY-MM-DD"),
     month: Optional[str] = Query(None, description="Filter by YYYY-MM"),
     category: Optional[str] = Query(None),
     tx_type: Optional[str] = Query(None, alias="type"),
@@ -220,10 +266,9 @@ def list_transactions(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"], fund_type))
+    scoped = _filter_by_period(all_tx, period, ref_date, month)
     results = []
-    for tx in all_tx:
-        if month and month != "all" and not tx["date"].startswith(month):
-            continue
+    for tx in scoped:
         if category and category != "all" and tx["category"] != category:
             continue
         if tx_type and tx_type != "all" and tx["type"] != tx_type:
@@ -316,13 +361,15 @@ def predict_category(
 @app.get("/api/analytics/summary")
 def get_analytics_summary(
     fund_type: str = Query("personal", pattern="^(personal|couple)$"),
+    period: str = Query("month", pattern="^(day|week|month|year|all)$"),
+    ref_date: Optional[str] = Query(None, description="YYYY-MM-DD"),
     month: Optional[str] = Query(None, description="YYYY-MM or empty for all"),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     all_tx = _flag_anomalies(fetch_user_transactions(current_user["id"], fund_type))
     months = sorted(list({tx["date"][:7] for tx in all_tx}))
 
-    filtered = [tx for tx in all_tx if (not month or month == "all" or tx["date"].startswith(month))]
+    filtered = _filter_by_period(all_tx, period, ref_date, month)
 
     total_income = sum(tx["amount"] for tx in filtered if tx["type"] == "income")
     total_expense = sum(tx["amount"] for tx in filtered if tx["type"] == "expense")
@@ -397,21 +444,63 @@ def get_analytics_summary(
 @app.get("/api/analytics/monthly")
 def get_monthly_cashflow(
     fund_type: str = Query("personal", pattern="^(personal|couple)$"),
+    period: str = Query("month", pattern="^(day|week|month|year|all)$"),
+    ref_date: Optional[str] = Query(None, description="YYYY-MM-DD"),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     all_tx = fetch_user_transactions(current_user["id"], fund_type)
-    monthly: Dict[str, Dict[str, float]] = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
-    for tx in all_tx:
-        m = tx["date"][:7]
-        monthly[m][tx["type"]] += tx["amount"]
+    ref = _parse_ref_date(ref_date)
+
+    buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
+
+    if period == "day":
+        # Show last 7 days ending at ref_date
+        days = [(ref - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+        for d in days:
+            buckets[d] = {"income": 0.0, "expense": 0.0}
+        for tx in all_tx:
+            if tx["date"] in buckets:
+                buckets[tx["date"]][tx["type"]] += tx["amount"]
+        keys = days
+        label_fn = lambda k: f"{k[8:10]}/{k[5:7]}"
+    elif period == "week":
+        # Show last 6 ISO weeks ending at ref_date's week
+        cur_mon = ref - timedelta(days=ref.weekday())
+        week_starts = [cur_mon - timedelta(weeks=i) for i in range(5, -1, -1)]
+        keys = [ws.isoformat() for ws in week_starts]
+        for k in keys:
+            buckets[k] = {"income": 0.0, "expense": 0.0}
+        for tx in all_tx:
+            try:
+                d = date.fromisoformat(tx["date"])
+            except ValueError:
+                continue
+            ws = (d - timedelta(days=d.weekday())).isoformat()
+            if ws in buckets:
+                buckets[ws][tx["type"]] += tx["amount"]
+        label_fn = lambda k: f"T{date.fromisoformat(k).isocalendar()[1]} ({k[8:10]}/{k[5:7]})"
+    elif period == "year":
+        # Group by year
+        for tx in all_tx:
+            y = tx["date"][:4]
+            buckets[y][tx["type"]] += tx["amount"]
+        keys = sorted(buckets.keys()) or [str(ref.year)]
+        label_fn = lambda k: f"Năm {k}"
+    else:
+        # Group by month (YYYY-MM)
+        for tx in all_tx:
+            m = tx["date"][:7]
+            buckets[m][tx["type"]] += tx["amount"]
+        keys = sorted(buckets.keys())
+        label_fn = lambda k: k
 
     result = []
-    for m in sorted(monthly.keys()):
-        inc = monthly[m]["income"]
-        exp = monthly[m]["expense"]
+    for k in keys:
+        inc = buckets[k]["income"]
+        exp = buckets[k]["expense"]
         result.append(
             {
-                "month": m,
+                "month": label_fn(k),
                 "income": inc,
                 "expense": exp,
                 "savings": inc - exp,
@@ -424,15 +513,14 @@ def get_monthly_cashflow(
 @app.get("/api/analytics/categories")
 def get_category_breakdown(
     fund_type: str = Query("personal", pattern="^(personal|couple)$"),
+    period: str = Query("month", pattern="^(day|week|month|year|all)$"),
+    ref_date: Optional[str] = Query(None, description="YYYY-MM-DD"),
     month: Optional[str] = Query(None),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     all_tx = fetch_user_transactions(current_user["id"], fund_type)
-    filtered = [
-        tx
-        for tx in all_tx
-        if tx["type"] == "expense" and (not month or month == "all" or tx["date"].startswith(month))
-    ]
+    scoped = _filter_by_period(all_tx, period, ref_date, month)
+    filtered = [tx for tx in scoped if tx["type"] == "expense"]
 
     conn = get_connection()
     budget_rows = conn.execute(
@@ -442,8 +530,17 @@ def get_category_breakdown(
     conn.close()
     budgets = {r["category"]: float(r["monthly_limit"]) for r in budget_rows}
 
-    month_count = len({tx["date"][:7] for tx in all_tx}) if (not month or month == "all") else 1
-    month_count = max(month_count, 1)
+    # Scale monthly budget smoothly according to active period
+    if period == "day":
+        scale = 1 / 30.0
+    elif period == "week":
+        scale = 7 / 30.0
+    elif period == "year":
+        scale = 12.0
+    elif period == "all":
+        scale = max(len({tx["date"][:7] for tx in all_tx}), 1)
+    else:
+        scale = 1.0
 
     totals: Dict[str, float] = defaultdict(float)
     counts: Dict[str, int] = defaultdict(int)
@@ -456,14 +553,14 @@ def get_category_breakdown(
     for cat in EXPENSE_CATEGORIES:
         spent = totals.get(cat, 0.0)
         monthly_limit = budgets.get(cat, 0.0)
-        limit = monthly_limit * month_count
+        limit = round(monthly_limit * scale, 0)
         pct_of_total = round((spent / grand_total) * 100, 1) if grand_total > 0 else 0.0
 
         if monthly_limit <= 0:
             utilization = 0.0
             budget_status = "unset"
         else:
-            utilization = round((spent / limit) * 100, 1)
+            utilization = round((spent / limit) * 100, 1) if limit > 0 else 0.0
             budget_status = "over" if utilization > 100 else ("warning" if utilization >= 80 else "ok")
 
         breakdown.append(

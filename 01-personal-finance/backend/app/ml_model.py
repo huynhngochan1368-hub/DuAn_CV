@@ -33,11 +33,22 @@ BASE_EXPENSE_DATA: List[Tuple[str, str]] = [
     ("Lunch coffee restaurant dinner", "Ăn uống"),
     ("Grocery supermarket milk bread", "Ăn uống"),
 
+    # Du lịch
+    ("Đi du lịch Đà Lạt cuối tuần", "Du lịch"),
+    ("du lich Vung Tau Phu Quoc", "Du lịch"),
+    ("Đặt phòng khách sạn homestay resort", "Du lịch"),
+    ("dat phong khach san agoda booking", "Du lịch"),
+    ("Vé máy bay Vietjet Bamboo Vietnam Airlines", "Du lịch"),
+    ("ve may bay di du lich", "Du lịch"),
+    ("Tour tham quan biển đảo", "Du lịch"),
+    ("Thuê xe máy đi phượt Đà Nẵng", "Du lịch"),
+    ("Hotel flight vacation resort travel trip", "Du lịch"),
+
     # Di chuyển
     ("Đổ xăng xe máy A95", "Di chuyển"),
     ("do xang day binh", "Di chuyển"),
     ("GrabBike đi học", "Di chuyển"),
-    ("GrabCar đi sân bay", "Di chuyển"),
+    ("GrabCar đi làm", "Di chuyển"),
     ("BeBike đặt xe đi làm", "Di chuyển"),
     ("Xanh SM taxi điện", "Di chuyển"),
     ("Vé xe buýt tháng sinh viên", "Di chuyển"),
@@ -46,8 +57,6 @@ BASE_EXPENSE_DATA: List[Tuple[str, str]] = [
     ("gui xe thang", "Di chuyển"),
     ("Thay nhớt sửa xe máy", "Di chuyển"),
     ("sua xe va lop", "Di chuyển"),
-    ("Vé tàu hỏa về quê", "Di chuyển"),
-    ("Vé máy bay Vietjet", "Di chuyển"),
     ("Uber taxi fuel parking bus ticket", "Di chuyển"),
 
     # Nhà ở & Tiện ích
@@ -63,18 +72,18 @@ BASE_EXPENSE_DATA: List[Tuple[str, str]] = [
     ("Phí quản lý chung cư rác", "Nhà ở & Tiện ích"),
     ("Rent electricity water internet bill", "Nhà ở & Tiện ích"),
 
-    # Học tập
-    ("Mua sách Python for Data Analysis", "Học tập"),
-    ("mua sach giao trinh", "Học tập"),
-    ("Đăng ký khóa học Udemy SQL", "Học tập"),
-    ("Khoa hoc Coursera Machine Learning", "Học tập"),
-    ("Tài khoản DataCamp Pro", "Học tập"),
-    ("Đóng học phí học kỳ", "Học tập"),
-    ("In ấn photo tài liệu đồ án", "Học tập"),
-    ("in tai lieu on thi", "Học tập"),
-    ("Mua vở bút văn phòng phẩm", "Học tập"),
-    ("Lệ phí thi IELTS TOEIC", "Học tập"),
-    ("Course tuition textbook notebook study", "Học tập"),
+    # Học tập & Công việc
+    ("Mua sách Python for Data Analysis", "Học tập & Công việc"),
+    ("mua sach giao trinh", "Học tập & Công việc"),
+    ("Đăng ký khóa học Udemy SQL", "Học tập & Công việc"),
+    ("Khoa hoc Coursera Machine Learning", "Học tập & Công việc"),
+    ("Tài khoản DataCamp Pro", "Học tập & Công việc"),
+    ("Đóng học phí học kỳ", "Học tập & Công việc"),
+    ("In ấn photo tài liệu đồ án", "Học tập & Công việc"),
+    ("in tai lieu on thi", "Học tập & Công việc"),
+    ("Mua vở bút văn phòng phẩm", "Học tập & Công việc"),
+    ("Lệ phí thi IELTS TOEIC", "Học tập & Công việc"),
+    ("Course tuition textbook notebook study", "Học tập & Công việc"),
 
     # Mua sắm
     ("Mua áo thun quần jean Uniqlo", "Mua sắm"),
@@ -88,17 +97,25 @@ BASE_EXPENSE_DATA: List[Tuple[str, str]] = [
     ("Đồ gia dụng quạt mini đèn bàn", "Mua sắm"),
     ("Shopping clothes shoes electronics accessories", "Mua sắm"),
 
-    # Giải trí
-    ("Xem phim rạp CGV Lotte Cinema", "Giải trí"),
-    ("ve xem phim cuoi tuan", "Giải trí"),
-    ("Đăng ký Spotify Premium", "Giải trí"),
-    ("Gói Netflix YouTube Premium", "Giải trí"),
-    ("Đi chơi bowling karaoke với bạn", "Giải trí"),
-    ("Mua game trên Steam", "Giải trí"),
-    ("Vé concert ca nhạc", "Giải trí"),
-    ("Du lịch Đà Lạt Vũng Tàu cuối tuần", "Giải trí"),
-    ("Chơi boardgame bi-a nét", "Giải trí"),
-    ("Movie cinema concert game travel", "Giải trí"),
+    # Giải trí & Hẹn hò
+    ("Xem phim rạp CGV Lotte Cinema", "Giải trí & Hẹn hò"),
+    ("ve xem phim cuoi tuan", "Giải trí & Hẹn hò"),
+    ("Đăng ký Spotify Premium", "Giải trí & Hẹn hò"),
+    ("Gói Netflix YouTube Premium", "Giải trí & Hẹn hò"),
+    ("Đi chơi bowling karaoke với bạn", "Giải trí & Hẹn hò"),
+    ("Mua game trên Steam", "Giải trí & Hẹn hò"),
+    ("Vé concert ca nhạc", "Giải trí & Hẹn hò"),
+    ("Đi hẹn hò xem phim cuối tuần", "Giải trí & Hẹn hò"),
+    ("Chơi boardgame bi-a nét", "Giải trí & Hẹn hò"),
+    ("Movie cinema concert game date", "Giải trí & Hẹn hò"),
+
+    # Hóa đơn & Khác
+    ("Đám cưới mừng cưới bạn thân", "Hóa đơn & Khác"),
+    ("Mừng sinh nhật quà tặng bạn", "Hóa đơn & Khác"),
+    ("Phí chuyển khoản ngân hàng", "Hóa đơn & Khác"),
+    ("Ủng hộ từ thiện quyên góp", "Hóa đơn & Khác"),
+    ("Chi phí phát sinh khác", "Hóa đơn & Khác"),
+    ("Bill fee gift donation misc", "Hóa đơn & Khác"),
 
     # Sức khỏe
     ("Mua thuốc cảm cúm Pharmacity", "Sức khỏe"),

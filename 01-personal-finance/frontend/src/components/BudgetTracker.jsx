@@ -2,7 +2,14 @@ import React, { useState } from 'react';
 import { Pencil, Check, X } from 'lucide-react';
 import { api, formatVND } from '../api';
 
-export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUpdated }) {
+const PERIOD_LABEL = {
+  day: 'ngày',
+  week: 'tuần',
+  month: 'tháng',
+  year: 'năm',
+};
+
+export default function BudgetTracker({ breakdown, fundType, period = 'month', onUpdated }) {
   const [editingCat, setEditingCat] = useState(null);
   const [limitValue, setLimitValue] = useState('');
   const [saving, setSaving] = useState(false);
@@ -30,12 +37,10 @@ export default function BudgetTracker({ breakdown, fundType, selectedMonth, onUp
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
-            Hạn mức Chi tiêu ({fundType === 'couple' ? 'Quỹ cặp đôi' : 'Quỹ cá nhân'})
+            Chi tiêu &amp; Hạn mức Theo Danh mục ({PERIOD_LABEL[period] || 'tháng'})
           </h2>
           <p className="text-xs text-slate-500">
-            {selectedMonth === 'all'
-              ? 'Mặc định 0 ₫ — nhấn nút sửa để cập nhật hạn mức tháng'
-              : `Thực chi tháng ${selectedMonth} so với hạn mức đã đặt`}
+            Mặc định 0 ₫ — nhấn nút sửa để đặt hạn mức chính thức cho từng danh mục
           </p>
         </div>
       </div>

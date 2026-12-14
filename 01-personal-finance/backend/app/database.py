@@ -16,12 +16,14 @@ DEMO_FULL_NAME = "Nguyễn Minh Anh"
 
 EXPENSE_CATEGORIES = [
     "Ăn uống",
-    "Di chuyển",
+    "Du lịch",
     "Nhà ở & Tiện ích",
-    "Học tập",
+    "Di chuyển",
     "Mua sắm",
-    "Giải trí",
+    "Học tập & Công việc",
+    "Giải trí & Hẹn hò",
     "Sức khỏe",
+    "Hóa đơn & Khác",
 ]
 
 INCOME_CATEGORIES = [
@@ -39,7 +41,7 @@ SEED_TRANSACTIONS = [
     ("2026-10-01", "Trợ cấp gia đình tháng 10", 4000000, "income", "personal", "Mình", "Trợ cấp & Học bổng", "Chuyển khoản", 0.96),
     ("2026-10-02", "Tiền thuê trọ tháng 10", 2100000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.98),
     ("2026-10-04", "Phở bò tái nạm", 50000, "expense", "personal", "Mình", "Ăn uống", "Tiền mặt", 0.96),
-    ("2026-10-05", "Đăng ký khóa học SQL & Power BI Udemy", 349000, "expense", "personal", "Mình", "Học tập", "Thẻ ngân hàng", 0.95),
+    ("2026-10-05", "Đăng ký khóa học SQL & Power BI Udemy", 349000, "expense", "personal", "Mình", "Học tập & Công việc", "Thẻ ngân hàng", 0.95),
     ("2026-10-07", "Vé xe buýt tháng sinh viên", 135000, "expense", "personal", "Mình", "Di chuyển", "Tiền mặt", 0.93),
     ("2026-10-11", "Tiền điện nước tháng 10", 340000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.97),
     ("2026-10-15", "Lương part-time quán cafe", 2200000, "income", "personal", "Mình", "Lương & Thực tập", "Chuyển khoản", 0.93),
@@ -48,7 +50,7 @@ SEED_TRANSACTIONS = [
 
     ("2026-11-01", "Trợ cấp gia đình tháng 11", 4000000, "income", "personal", "Mình", "Trợ cấp & Học bổng", "Chuyển khoản", 0.96),
     ("2026-11-02", "Tiền phòng trọ tháng 11", 2100000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.98),
-    ("2026-11-05", "In ấn tài liệu đồ án môn học", 85000, "expense", "personal", "Mình", "Học tập", "Tiền mặt", 0.93),
+    ("2026-11-05", "In ấn tài liệu đồ án môn học", 85000, "expense", "personal", "Mình", "Học tập & Công việc", "Tiền mặt", 0.93),
     ("2026-11-07", "Đổ xăng xe máy", 80000, "expense", "personal", "Mình", "Di chuyển", "Tiền mặt", 0.95),
     ("2026-11-10", "Tiền điện nước wifi tháng 11", 310000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.97),
     ("2026-11-11", "Săn sale 11.11 Shopee mua giày sneaker", 890000, "expense", "personal", "Mình", "Mua sắm", "Ví điện tử", 0.92),
@@ -60,7 +62,7 @@ SEED_TRANSACTIONS = [
     ("2026-12-02", "Đóng tiền phòng trọ tháng 12", 2100000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.98),
     ("2026-12-03", "Bánh mì thịt và cà phê sữa đá", 42000, "expense", "personal", "Mình", "Ăn uống", "Tiền mặt", 0.96),
     ("2026-12-04", "Đổ xăng A95 đầy bình", 85000, "expense", "personal", "Mình", "Di chuyển", "Tiền mặt", 0.95),
-    ("2026-12-05", "Mua tài khoản DataCamp ôn phỏng vấn", 490000, "expense", "personal", "Mình", "Học tập", "Thẻ ngân hàng", 0.94),
+    ("2026-12-05", "Mua tài khoản DataCamp ôn phỏng vấn", 490000, "expense", "personal", "Mình", "Học tập & Công việc", "Thẻ ngân hàng", 0.94),
     ("2026-12-06", "Đi siêu thị WinMart mua đồ ăn tuần", 410000, "expense", "personal", "Mình", "Ăn uống", "Chuyển khoản", 0.91),
     ("2026-12-07", "Tiền điện nước internet tháng 12", 335000, "expense", "personal", "Mình", "Nhà ở & Tiện ích", "Chuyển khoản", 0.97),
     ("2026-12-08", "GrabBike đi phỏng vấn thực tập", 48000, "expense", "personal", "Mình", "Di chuyển", "Ví điện tử", 0.95),
@@ -73,15 +75,16 @@ SEED_TRANSACTIONS = [
     ("2026-11-01", "Góp quỹ cặp đôi tháng 11", 1500000, "income", "couple", "Mình", "Thu nhập phụ", "Chuyển khoản", 0.90),
     ("2026-11-01", "Góp quỹ cặp đôi tháng 11", 1500000, "income", "couple", "Người ấy", "Thu nhập phụ", "Chuyển khoản", 0.90),
     ("2026-11-06", "Ăn lẩu Haidilao cuối tuần", 680000, "expense", "couple", "Quỹ chung", "Ăn uống", "Chuyển khoản", 0.92),
-    ("2026-11-12", "Xem phim CGV & bắp nước", 260000, "expense", "couple", "Quỹ chung", "Giải trí", "Ví điện tử", 0.95),
+    ("2026-11-12", "Xem phim CGV & bắp nước", 260000, "expense", "couple", "Quỹ chung", "Giải trí & Hẹn hò", "Ví điện tử", 0.95),
     ("2026-11-19", "Cà phê học bài cùng nhau", 125000, "expense", "couple", "Quỹ chung", "Ăn uống", "Ví điện tử", 0.94),
-    ("2026-11-26", "Đi Vũng Tàu trong ngày", 950000, "expense", "couple", "Quỹ chung", "Giải trí", "Chuyển khoản", 0.91),
+    ("2026-11-26", "Đi du lịch Vũng Tàu 2 ngày 1 đêm", 950000, "expense", "couple", "Quỹ chung", "Du lịch", "Chuyển khoản", 0.95),
 
     ("2026-12-01", "Góp quỹ cặp đôi tháng 12", 1500000, "income", "couple", "Mình", "Thu nhập phụ", "Chuyển khoản", 0.90),
     ("2026-12-01", "Góp quỹ cặp đôi tháng 12", 1500000, "income", "couple", "Người ấy", "Thu nhập phụ", "Chuyển khoản", 0.90),
     ("2026-12-05", "Đi ăn nướng BBQ tối thứ 7", 540000, "expense", "couple", "Quỹ chung", "Ăn uống", "Chuyển khoản", 0.94),
     ("2026-12-09", "Mua quà kỷ niệm 2 đứa", 420000, "expense", "couple", "Quỹ chung", "Mua sắm", "Chuyển khoản", 0.91),
-    ("2026-12-12", "Vé xem phim Lotte Cinema", 240000, "expense", "couple", "Quỹ chung", "Giải trí", "Ví điện tử", 0.95),
+    ("2026-12-12", "Vé xem phim Lotte Cinema", 240000, "expense", "couple", "Quỹ chung", "Giải trí & Hẹn hò", "Ví điện tử", 0.95),
+    ("2026-12-13", "Đặt homestay đi du lịch Đà Lạt", 1200000, "expense", "couple", "Quỹ chung", "Du lịch", "Chuyển khoản", 0.96),
     ("2026-12-13", "Trà sữa & bánh ngọt", 110000, "expense", "couple", "Quỹ chung", "Ăn uống", "Ví điện tử", 0.94),
 ]
 

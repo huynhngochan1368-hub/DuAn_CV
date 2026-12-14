@@ -18,14 +18,21 @@ function formatShortM(v) {
   return v;
 }
 
-export default function CashflowChart({ data, fundType }) {
+const PERIOD_TITLES = {
+  day: 'Dòng tiền 7 Ngày gần đây',
+  week: 'Dòng tiền Theo Tuần',
+  month: 'Dòng tiền Theo Tháng',
+  year: 'Dòng tiền Theo Năm',
+};
+
+export default function CashflowChart({ data, fundType, period = 'month' }) {
   const isCouple = fundType === 'couple';
 
   return (
     <div className="rounded-2xl border border-rose-100 bg-white p-5">
       <div className="mb-3">
         <h2 className="text-sm font-semibold text-slate-900">
-          Dòng tiền Theo Tháng
+          {PERIOD_TITLES[period] || 'Dòng tiền Theo Tháng'}
         </h2>
         <p className="text-xs text-slate-500">
           {isCouple

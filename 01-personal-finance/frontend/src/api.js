@@ -60,16 +60,19 @@ export const api = {
 
   // User Finance
   getCategories: () => request('/api/categories'),
-  getSummary: (fundType, month) => {
-    const qs = new URLSearchParams({ fund_type: fundType });
-    if (month && month !== 'all') qs.set('month', month);
+  getSummary: (fundType, period = 'month', refDate = '') => {
+    const qs = new URLSearchParams({ fund_type: fundType, period });
+    if (refDate) qs.set('ref_date', refDate);
     return request(`/api/analytics/summary?${qs.toString()}`);
   },
-  getMonthlyCashflow: (fundType) =>
-    request(`/api/analytics/monthly?fund_type=${encodeURIComponent(fundType)}`),
-  getCategoryBreakdown: (fundType, month) => {
-    const qs = new URLSearchParams({ fund_type: fundType });
-    if (month && month !== 'all') qs.set('month', month);
+  getMonthlyCashflow: (fundType, period = 'month', refDate = '') => {
+    const qs = new URLSearchParams({ fund_type: fundType, period });
+    if (refDate) qs.set('ref_date', refDate);
+    return request(`/api/analytics/monthly?${qs.toString()}`);
+  },
+  getCategoryBreakdown: (fundType, period = 'month', refDate = '') => {
+    const qs = new URLSearchParams({ fund_type: fundType, period });
+    if (refDate) qs.set('ref_date', refDate);
     return request(`/api/analytics/categories?${qs.toString()}`);
   },
   getTransactions: (params = {}) => {

@@ -17,7 +17,15 @@ import {
   Mail,
   AlertTriangle,
   Heart,
-  PiggyBank,
+  Utensils,
+  Plane,
+  Building2,
+  Car,
+  ShoppingBag,
+  GraduationCap,
+  HeartPulse,
+  Receipt,
+  Sparkles,
 } from 'lucide-react';
 import { api, formatVND, getToken, setToken } from './api';
 import HomePage from './components/HomePage';
@@ -33,7 +41,28 @@ import TransactionForm from './components/TransactionForm';
 import TransactionTable from './components/TransactionTable';
 import AdminPanel from './components/AdminPanel';
 
+const PERIODS = [
+  { key: 'day', label: 'Ngày' },
+  { key: 'week', label: 'Tuần' },
+  { key: 'month', label: 'Tháng' },
+  { key: 'year', label: 'Năm' },
+];
+
+const ESSENTIAL_CATEGORIES = [
+  { name: 'Ăn uống', icon: Utensils },
+  { name: 'Du lịch', icon: Plane },
+  { name: 'Nhà ở & Tiện ích', icon: Building2 },
+  { name: 'Di chuyển', icon: Car },
+  { name: 'Mua sắm', icon: ShoppingBag },
+  { name: 'Học tập & Công việc', icon: GraduationCap },
+  { name: 'Giải trí & Hẹn hò', icon: Sparkles },
+  { name: 'Sức khỏe', icon: HeartPulse },
+  { name: 'Hóa đơn & Khác', icon: Receipt },
+];
+
 export default function App() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
 
@@ -41,9 +70,11 @@ export default function App() {
   const [page, setPage] = useState('home');
   const [authMode, setAuthMode] = useState('login');
 
-  // Active fund inside Quỹ: 'personal' | 'couple'
-  const [fundType, setFundType] = useState('personal');
-  const [selectedMonth, setSelectedMonth] = useState('all');
+  // Separated Fund & Timeframe state
+  const [fundType, setFundType] = useState('personal'); // 'personal' | 'couple'
+  const [period, setPeriod] = useState('month'); // 'day' | 'week' | 'month' | 'year'
+  const [refDate, setRefDate] = useState(todayStr);
+
   const [categories, setCategories] = useState({ expense: [], income: [] });
   const [summary, setSummary] = useState(null);
   const [monthly, setMonthly] = useState([]);
@@ -66,8 +97,8 @@ export default function App() {
     setUser(null);
     setSummary(null);
     setTransactions([]);
-    setSelectedMonth('all');
     setFundType('personal');
+    setPeriod('month');
     setPage('home');
   }, []);
 
@@ -90,12 +121,13 @@ export default function App() {
     try {
       const [catRes, sumRes, monRes, brkRes, txRes] = await Promise.all([
         api.getCategories(),
-        api.getSummary(fundType, selectedMonth),
-        api.getMonthlyCashflow(fundType),
-        api.getCategoryBreakdown(fundType, selectedMonth),
+        api.getSummary(fundType, period, refDate),
+        api.getMonthlyCashflow(fundType, period, refDate),
+        api.getCategoryBreakdown(fundType, period, refDate),
         api.getTransactions({
           fund_type: fundType,
-          month: selectedMonth,
+          period,
+          ref_date: refDate,
           search: filters.search,
           type: filters.type,
           category: filters.category,
@@ -116,7 +148,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [user, page, fundType, selectedMonth, filters, handleLogout]);
+  }, [user, page, fundType, period, refDate, filters, handleLogout]);
 
   useEffect(() => {
     if (user && page === 'fund') {
@@ -132,7 +164,6 @@ export default function App() {
 
   const handleSwitchFund = (nextFund) => {
     setFundType(nextFund);
-    setSelectedMonth('all');
     setFilters({ search: '', type: 'all', category: 'all' });
   };
 
@@ -159,7 +190,6 @@ export default function App() {
   const handleResetDemo = async () => {
     const res = await api.resetDemo();
     showToast(`Đã nạp ${res.transactions_seeded} giao dịch mẫu.`);
-    setSelectedMonth('all');
     loadFinanceData();
   };
 
@@ -172,6 +202,7 @@ export default function App() {
   }
 
   const isAdmin = user?.role === 'admin';
+  const breakdownMap = Object.fromEntries((breakdown || []).map((b) => [b.category, b]));
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FFF7F8]">
@@ -369,270 +400,347 @@ export default function App() {
 
         {page === 'admin' && isAdmin && <AdminPanel currentUser={user} />}
 
-        {/* Guest Preview for Quỹ */}
-        {page === 'fund' && !user && (
+        {/* Quỹ Page — Clearly split into 2 parts: Quỹ Cá Nhân & Quỹ Cặp Đôi */}
+        {page === 'fund' && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs">
-              <p className="font-medium text-rose-900">
-                Đăng nhập để ghi chép giao dịch và đặt hạn mức cho Quỹ cá nhân &amp; Quỹ cặp đôi.
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openAuth('login')}
-                  className="rounded-xl bg-rose-600 px-3.5 py-1.5 font-semibold text-white hover:bg-rose-700"
-                >
-                  Đăng nhập
-                </button>
-                <button
-                  onClick={() => openAuth('register')}
-                  className="rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-50"
-                >
-                  Đăng ký
-                </button>
+            {!user && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs">
+                <p className="font-medium text-rose-900">
+                  Đăng nhập để ghi chép giao dịch và lưu hạn mức cho Quỹ cá nhân &amp; Quỹ cặp đôi.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => openAuth('login')}
+                    className="rounded-xl bg-rose-600 px-3.5 py-1.5 font-semibold text-white hover:bg-rose-700"
+                  >
+                    Đăng nhập
+                  </button>
+                  <button
+                    onClick={() => openAuth('register')}
+                    className="rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-50"
+                  >
+                    Đăng ký
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
+            {/* 2 Separated Fund Cards: Phần 1 Quỹ Cá Nhân | Phần 2 Quỹ Cặp Đôi */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-3xl border border-rose-100 bg-white p-6">
-                <div className="flex items-center gap-3">
-                  <span className="rounded-2xl bg-rose-100 p-3 text-rose-600">
+              <button
+                type="button"
+                onClick={() => handleSwitchFund('personal')}
+                className={`flex items-center justify-between rounded-3xl border p-5 text-left transition ${
+                  fundType === 'personal'
+                    ? 'border-rose-500 bg-rose-600 text-white shadow-sm'
+                    : 'border-rose-100 bg-white text-slate-900 hover:border-rose-300'
+                }`}
+              >
+                <div className="flex items-center gap-3.5">
+                  <span
+                    className={`rounded-2xl p-3 ${
+                      fundType === 'personal'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-rose-50 text-rose-600'
+                    }`}
+                  >
                     <User className="h-5 w-5" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">Quỹ Cá Nhân</h2>
-                    <p className="text-xs text-slate-500">Thu chi hằng ngày &amp; tiết kiệm riêng</p>
+                    <p
+                      className={`text-[11px] font-semibold uppercase tracking-wide ${
+                        fundType === 'personal' ? 'text-rose-100' : 'text-rose-500'
+                      }`}
+                    >
+                      Phần 1
+                    </p>
+                    <h2 className="text-base font-bold">Quỹ Cá Nhân</h2>
+                    <p
+                      className={`text-xs ${
+                        fundType === 'personal' ? 'text-rose-100' : 'text-slate-500'
+                      }`}
+                    >
+                      Chi tiêu riêng theo ngày, tuần, tháng, năm
+                    </p>
                   </div>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
-                    <p className="text-slate-500">Hạn mức mặc định</p>
-                    <p className="mt-1 text-lg font-extrabold text-rose-600">0 ₫</p>
-                  </div>
-                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
-                    <p className="text-slate-500">Hạng mục quản lý</p>
-                    <p className="mt-1 text-lg font-extrabold text-slate-900">7 nhóm</p>
-                  </div>
-                </div>
-              </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    fundType === 'personal'
+                      ? 'bg-white text-rose-600'
+                      : 'bg-rose-50 text-rose-600'
+                  }`}
+                >
+                  {fundType === 'personal' ? 'Đang chọn' : 'Xem quỹ'}
+                </span>
+              </button>
 
-              <div className="rounded-3xl border border-pink-100 bg-white p-6">
-                <div className="flex items-center gap-3">
-                  <span className="rounded-2xl bg-red-100 p-3 text-red-600">
+              <button
+                type="button"
+                onClick={() => handleSwitchFund('couple')}
+                className={`flex items-center justify-between rounded-3xl border p-5 text-left transition ${
+                  fundType === 'couple'
+                    ? 'border-red-600 bg-red-600 text-white shadow-sm'
+                    : 'border-rose-100 bg-white text-slate-900 hover:border-red-300'
+                }`}
+              >
+                <div className="flex items-center gap-3.5">
+                  <span
+                    className={`rounded-2xl p-3 ${
+                      fundType === 'couple'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-red-50 text-red-600'
+                    }`}
+                  >
                     <Heart className="h-5 w-5" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">Quỹ Cặp Đôi</h2>
-                    <p className="text-xs text-slate-500">Đóng góp chung &amp; chi tiêu hai người</p>
+                    <p
+                      className={`text-[11px] font-semibold uppercase tracking-wide ${
+                        fundType === 'couple' ? 'text-red-100' : 'text-red-500'
+                      }`}
+                    >
+                      Phần 2
+                    </p>
+                    <h2 className="text-base font-bold">Quỹ Cặp Đôi</h2>
+                    <p
+                      className={`text-xs ${
+                        fundType === 'couple' ? 'text-red-100' : 'text-slate-500'
+                      }`}
+                    >
+                      Đóng góp chung, hẹn hò &amp; du lịch hai người
+                    </p>
                   </div>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
-                    <p className="text-slate-500">Theo dõi đóng góp</p>
-                    <p className="mt-1 text-lg font-extrabold text-red-600">Mình &amp; Người ấy</p>
-                  </div>
-                  <div className="rounded-2xl bg-[#FFF7F8] p-3.5">
-                    <p className="text-slate-500">Biểu đồ trực quan</p>
-                    <p className="mt-1 text-lg font-extrabold text-slate-900">Theo tháng</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-rose-200 bg-white p-8 text-center">
-              <PiggyBank className="h-9 w-9 text-rose-500" />
-              <h3 className="mt-3 text-base font-bold text-slate-900">
-                Bắt đầu sổ chi tiêu của riêng bạn
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Mọi hạng mục khởi tạo từ 0 ₫ để bạn tự cập nhật hạn mức chính thức.
-              </p>
-              <button
-                onClick={() => openAuth('register')}
-                className="mt-4 rounded-2xl bg-rose-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-rose-700"
-              >
-                Tạo tài khoản miễn phí
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    fundType === 'couple'
+                      ? 'bg-white text-red-600'
+                      : 'bg-red-50 text-red-600'
+                  }`}
+                >
+                  {fundType === 'couple' ? 'Đang chọn' : 'Xem quỹ'}
+                </span>
               </button>
             </div>
-          </div>
-        )}
 
-        {/* Logged-in Quỹ Workspace */}
-        {page === 'fund' && user && (
-          <>
-            {/* Fund Switcher + Compact Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 rounded-2xl border border-rose-100 bg-white p-1">
-                <button
-                  onClick={() => handleSwitchFund('personal')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    fundType === 'personal'
-                      ? 'bg-rose-600 text-white'
-                      : 'text-slate-600 hover:bg-rose-50'
-                  }`}
-                >
-                  <User className="h-3.5 w-3.5" />
-                  Quỹ Cá Nhân
-                </button>
-                <button
-                  onClick={() => handleSwitchFund('couple')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    fundType === 'couple'
-                      ? 'bg-red-600 text-white'
-                      : 'text-slate-600 hover:bg-rose-50'
-                  }`}
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  Quỹ Cặp Đôi
-                </button>
-              </div>
-
+            {/* Timeframe Filter Bar: Ngày · Tuần · Tháng · Năm + Date Picker + Tools */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-100 bg-white p-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-2.5 py-1.5 text-xs">
-                  <Calendar className="h-3.5 w-3.5 text-rose-400" />
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="bg-transparent font-medium text-slate-700 focus:outline-none"
-                  >
-                    <option value="all">Tất cả tháng</option>
-                    {(summary?.available_months || [])
-                      .slice()
-                      .reverse()
-                      .map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                  </select>
+                <div className="inline-flex items-center gap-1 rounded-xl bg-rose-50 p-1">
+                  {PERIODS.map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => setPeriod(p.key)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        period === p.key
+                          ? 'bg-rose-600 text-white shadow-2xs'
+                          : 'text-rose-700 hover:bg-white/70'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
                 </div>
 
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv"
-                  onChange={handleImportCsv}
-                  className="hidden"
-                />
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Nhập CSV
-                </button>
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-[#FFF7F8] px-2.5 py-1.5 text-xs">
+                  <Calendar className="h-3.5 w-3.5 text-rose-500" />
+                  <input
+                    type="date"
+                    value={refDate}
+                    onChange={(e) => setRefDate(e.target.value || todayStr)}
+                    className="bg-transparent font-medium text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-                <a
-                  href={api.exportCsvUrl(fundType, selectedMonth)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Xuất CSV
-                </a>
+              {user && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv"
+                    onChange={handleImportCsv}
+                    className="hidden"
+                  />
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Nhập CSV
+                  </button>
 
-                <button
-                  onClick={handleResetDemo}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
-                  title="Nạp dữ liệu mẫu"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Mẫu
-                </button>
+                  <a
+                    href={api.exportCsvUrl(fundType, period === 'month' ? refDate.slice(0, 7) : 'all')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Xuất CSV
+                  </a>
+
+                  <button
+                    onClick={handleResetDemo}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-rose-50"
+                    title="Nạp dữ liệu mẫu"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Mẫu
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Specific Essential Categories Grid (Ăn uống, Du lịch, ...) */}
+            <div className="rounded-3xl border border-rose-100 bg-white p-5">
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Chi tiêu theo Danh mục —{' '}
+                    <span className="text-rose-600">
+                      {fundType === 'couple' ? 'Quỹ Cặp Đôi' : 'Quỹ Cá Nhân'}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Hiển thị theo{' '}
+                    <strong>
+                      {PERIODS.find((p) => p.key === period)?.label.toLowerCase()}
+                    </strong>{' '}
+                    ({refDate})
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                {ESSENTIAL_CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  const stat = user ? breakdownMap[cat.name] : null;
+                  const amount = stat?.amount || 0;
+                  const count = stat?.count || 0;
+                  return (
+                    <div
+                      key={cat.name}
+                      className="rounded-2xl border border-rose-100 bg-[#FFF7F8] p-3.5 transition hover:border-rose-300"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-xl bg-white p-2 text-rose-600 shadow-2xs">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="text-[10px] font-medium text-slate-400">
+                          {count} mục
+                        </span>
+                      </div>
+                      <p className="mt-2.5 truncate text-xs font-semibold text-slate-800">
+                        {cat.name}
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-rose-600">
+                        {formatVND(amount)}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {toast && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800">
-                {toast}
-              </div>
-            )}
-
-            {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700">
-                {error}
-              </div>
-            )}
-
-            {loading ? (
-              <div className="flex h-64 items-center justify-center text-sm text-slate-500">
-                Đang tải dữ liệu...
-              </div>
-            ) : (
+            {/* Full Logged-in Workspace */}
+            {user && (
               <>
-                <KpiCards summary={summary} fundType={fundType} />
+                {toast && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800">
+                    {toast}
+                  </div>
+                )}
 
-                {fundType === 'couple' && summary?.contributors?.length > 0 && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {summary.contributors.map((c) => (
-                      <div
-                        key={c.name}
-                        className="flex items-center justify-between rounded-2xl border border-rose-100 bg-white px-4 py-3 text-xs"
-                      >
-                        <span className="font-bold text-slate-800">{c.name}</span>
-                        <div className="text-right">
-                          {c.contributed > 0 && (
-                            <p className="font-semibold text-rose-600">
-                              +{formatVND(c.contributed)}
-                            </p>
-                          )}
-                          {c.spent > 0 && (
-                            <p className="font-medium text-red-600">
-                              -{formatVND(c.spent)}
-                            </p>
-                          )}
-                        </div>
+                {error && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700">
+                    {error}
+                  </div>
+                )}
+
+                {loading ? (
+                  <div className="flex h-48 items-center justify-center text-sm text-slate-500">
+                    Đang tải dữ liệu...
+                  </div>
+                ) : (
+                  <>
+                    <KpiCards summary={summary} fundType={fundType} />
+
+                    {fundType === 'couple' && summary?.contributors?.length > 0 && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {summary.contributors.map((c) => (
+                          <div
+                            key={c.name}
+                            className="flex items-center justify-between rounded-2xl border border-rose-100 bg-white px-4 py-3 text-xs"
+                          >
+                            <span className="font-bold text-slate-800">{c.name}</span>
+                            <div className="text-right">
+                              {c.contributed > 0 && (
+                                <p className="font-semibold text-pink-600">
+                                  +{formatVND(c.contributed)}
+                                </p>
+                              )}
+                              {c.spent > 0 && (
+                                <p className="font-medium text-red-600">
+                                  -{formatVND(c.spent)}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
+                    )}
 
-                {summary?.anomalies?.length > 0 && (
-                  <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
-                    <span>
-                      Chi cao bất thường: <strong>{summary.anomalies[0].description}</strong> (
-                      {formatVND(summary.anomalies[0].amount)})
-                    </span>
-                  </div>
-                )}
+                    {summary?.anomalies?.length > 0 && (
+                      <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+                        <span>
+                          Chi cao bất thường: <strong>{summary.anomalies[0].description}</strong> (
+                          {formatVND(summary.anomalies[0].amount)})
+                        </span>
+                      </div>
+                    )}
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                  <div className="lg:col-span-7">
-                    <CashflowChart data={monthly} fundType={fundType} />
-                  </div>
-                  <div className="lg:col-span-5">
-                    <CategoryPieChart data={breakdown} />
-                  </div>
-                </div>
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                      <div className="lg:col-span-7">
+                        <CashflowChart data={monthly} fundType={fundType} period={period} />
+                      </div>
+                      <div className="lg:col-span-5">
+                        <CategoryPieChart data={breakdown} />
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                  <div className="lg:col-span-5">
-                    <TransactionForm
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                      <div className="lg:col-span-5">
+                        <TransactionForm
+                          categories={categories}
+                          fundType={fundType}
+                          onCreated={loadFinanceData}
+                        />
+                      </div>
+                      <div className="lg:col-span-7">
+                        <BudgetTracker
+                          breakdown={breakdown}
+                          fundType={fundType}
+                          period={period}
+                          onUpdated={loadFinanceData}
+                        />
+                      </div>
+                    </div>
+
+                    <TransactionTable
+                      transactions={transactions}
                       categories={categories}
                       fundType={fundType}
-                      onCreated={loadFinanceData}
+                      filters={filters}
+                      onFilterChange={setFilters}
+                      onDelete={handleDelete}
                     />
-                  </div>
-                  <div className="lg:col-span-7">
-                    <BudgetTracker
-                      breakdown={breakdown}
-                      fundType={fundType}
-                      selectedMonth={selectedMonth}
-                      onUpdated={loadFinanceData}
-                    />
-                  </div>
-                </div>
-
-                <TransactionTable
-                  transactions={transactions}
-                  categories={categories}
-                  fundType={fundType}
-                  filters={filters}
-                  onFilterChange={setFilters}
-                  onDelete={handleDelete}
-                />
+                  </>
+                )}
               </>
             )}
-          </>
+          </div>
         )}
       </main>
 
