@@ -17,6 +17,7 @@ import {
   Mail,
   AlertTriangle,
   Heart,
+  ChevronDown,
   Utensils,
   Plane,
   Building2,
@@ -85,7 +86,19 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
+  const [fundMenuOpen, setFundMenuOpen] = useState(false);
   const fileInputRef = useRef(null);
+  const fundMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (fundMenuRef.current && !fundMenuRef.current.contains(e.target)) {
+        setFundMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -248,17 +261,68 @@ export default function App() {
               Giới thiệu
             </button>
 
-            <button
-              onClick={() => setPage('fund')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                page === 'fund'
-                  ? 'bg-rose-50 text-rose-600'
-                  : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
-              }`}
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              Quỹ
-            </button>
+            <div ref={fundMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setFundMenuOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+                  page === 'fund'
+                    ? 'bg-rose-50 text-rose-600'
+                    : 'text-slate-600 hover:bg-rose-50/60 hover:text-rose-600'
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                <span>
+                  {page === 'fund'
+                    ? fundType === 'couple'
+                      ? 'Quỹ Cặp Đôi'
+                      : 'Quỹ Cá Nhân'
+                    : 'Quỹ'}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    fundMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {fundMenuOpen && (
+                <div className="absolute left-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-2xl border border-rose-100 bg-white p-1.5 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSwitchFund('personal');
+                      setPage('fund');
+                      setFundMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                      page === 'fund' && fundType === 'personal'
+                        ? 'bg-rose-600 text-white'
+                        : 'text-slate-700 hover:bg-rose-50 hover:text-rose-600'
+                    }`}
+                  >
+                    <User className="h-3.5 w-3.5" />
+                    Quỹ Cá Nhân
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSwitchFund('couple');
+                      setPage('fund');
+                      setFundMenuOpen(false);
+                    }}
+                    className={`mt-0.5 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                      page === 'fund' && fundType === 'couple'
+                        ? 'bg-red-600 text-white'
+                        : 'text-slate-700 hover:bg-rose-50 hover:text-red-600'
+                    }`}
+                  >
+                    <Heart className="h-3.5 w-3.5" />
+                    Quỹ Cặp Đôi
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               onClick={() => setPage('contact')}
