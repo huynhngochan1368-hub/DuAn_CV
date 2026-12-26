@@ -19,13 +19,6 @@ export default function AuthPage({ initialMode = 'login', onAuthSuccess }) {
     setError('');
   };
 
-  const fillAccount = (targetEmail, targetPassword) => {
-    setMode('login');
-    setEmail(targetEmail);
-    setPassword(targetPassword);
-    setError('');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -188,30 +181,6 @@ export default function AuthPage({ initialMode = 'login', onAuthSuccess }) {
             {loading ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : 'Đăng ký'}
           </button>
         </form>
-
-        {mode === 'login' && (
-          <div className="mt-5 border-t border-rose-100 pt-4">
-            <p className="mb-2 text-center text-[11px] text-slate-400">
-              Dùng thử nhanh
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => fillAccount('demo@soquy.vn', '123456')}
-                className="rounded-xl border border-rose-200 bg-rose-50/70 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-              >
-                User mẫu
-              </button>
-              <button
-                type="button"
-                onClick={() => fillAccount('admin@soquy.vn', 'admin123')}
-                className="rounded-xl border border-red-200 bg-red-50 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
-              >
-                Admin
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
